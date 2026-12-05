@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AMB · Historia Clínica</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-logo">AMB</span>
+      <span class="brand-title">Historia Clínica</span>
+    </div>
+    <nav class="tabs">
+      <button class="tab active" data-view="lista">📋 Historias</button>
+      <button class="tab" data-view="formulario">📝 Nueva Historia</button>
+      <button class="tab" data-view="editor">🎨 Editor de Formato</button>
+    </nav>
+    <div class="conn-status" id="connStatus" title="Estado de conexión con Supabase">
+      <span class="dot"></span><span class="conn-text">Conectando…</span>
+    </div>
+  </header>
+
+  <!-- ============ VISTA: LISTA DE HISTORIAS ============ -->
+  <main id="view-lista" class="view active">
+    <div class="panel">
+      <div class="panel-head">
+        <h2>Historias clínicas registradas</h2>
+        <div class="list-actions">
+          <input type="search" id="buscador" placeholder="Buscar por nombre o documento…" />
+          <button class="btn primary" id="btnNueva">+ Nueva historia</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table id="tablaHistorias">
+          <thead>
+            <tr>
+              <th>Paciente</th>
+              <th>Documento</th>
+              <th>Fecha creación</th>
+              <th>Última edición</th>
+              <th class="t-right">Acciones</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <div id="listaVacia" class="empty-state hidden">
+          <p>😶 No hay historias registradas todavía.</p>
+          <button class="btn primary" onclick="App.nuevaHistoria()">Crear la primera historia</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ============ VISTA: FORMULARIO ============ -->
+  <main id="view-formulario" class="view">
+    <div class="form-toolbar">
+      <h2 id="formTitulo">Nueva historia clínica</h2>
+      <div class="toolbar-actions">
+        <button class="btn" id="btnImprimir">🖨️ Imprimir</button>
+        <button class="btn primary" id="btnGuardarHistoria">💾 Guardar</button>
+      </div>
+    </div>
+    <div class="sheet-scroll">
+      <div class="sheet" id="hojaFormulario"><!-- campos renderizados por JS --></div>
+    </div>
+  </main>
+
+  <!-- ============ VISTA: EDITOR DE FORMATO ============ -->
+  <main id="view-editor" class="view">
+    <div class="form-toolbar">
+      <h2>Editor de formato <small>— arrastra los campos con el mouse para reubicarlos</small></h2>
+      <div class="toolbar-actions">
+        <button class="btn" id="btnAgregarCampo">＋ Agregar campo</button>
+        <button class="btn danger" id="btnEliminarCampo" disabled>🗑 Eliminar</button>
+        <button class="btn" id="btnRestablecer">↺ Restablecer</button>
+        <button class="btn primary" id="btnGuardarFormato">💾 Guardar formato</button>
+      </div>
+    </div>
+    <div class="editor-layout">
+      <div class="sheet-scroll">
+        <div class="sheet editor-sheet" id="hojaEditor"><!-- bloques editables --></div>
+      </div>
+      <aside class="props-panel" id="propsPanel">
+        <h3>Propiedades del campo</h3>
+        <div id="propsVacio" class="muted">Haz clic en un campo para editar sus propiedades. Arrástralo para moverlo y usa el borde derecho para cambiar su ancho.</div>
+        <div id="propsForm" class="hidden">
+          <label>Etiqueta
+            <input type="text" id="propLabel" />
+          </label>
+          <label>Tipo de campo
+            <select id="propTipo">
+              <option value="text">Texto corto</option>
+              <option value="textarea">Texto largo</option>
+              <option value="date">Fecha</option>
+              <option value="number">Número</option>
+              <option value="select">Lista desplegable</option>
+              <option value="checkbox">Casilla</option>
+              <option value="title">Título de sección</option>
+            </select>
+          </label>
+          <label id="propOpcionesWrap" class="hidden">Opciones (separadas por coma)
+            <input type="text" id="propOpciones" placeholder="Opción 1, Opción 2" />
+          </label>
+          <div class="props-grid">
+            <label>X <input type="number" id="propX" min="0" step="8" /></label>
+            <label>Y <input type="number" id="propY" min="0" step="8" /></label>
+            <label>Ancho <input type="number" id="propW" min="64" step="8" /></label>
+            <label>Alto <input type="number" id="propH" min="28" step="4" /></label>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/config.js"></script>
+  <script src="js/layout-default.js"></script>
+  <script src="js/editor.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

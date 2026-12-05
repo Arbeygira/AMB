@@ -1,0 +1,311 @@
+/* ===== AMB Historia Clínica ===== */
+:root {
+  --azul: #1565c0;
+  --azul-osc: #0d47a1;
+  --fondo: #eef2f7;
+  --borde: #d5dde8;
+  --texto: #1f2a37;
+  --gris: #6b7686;
+  --rojo: #d32f2f;
+  --verde: #2e7d32;
+  --radio: 10px;
+  --sombra: 0 2px 10px rgba(16, 42, 80, 0.08);
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: "Inter", system-ui, sans-serif;
+  background: var(--fondo);
+  color: var(--texto);
+}
+
+.hidden { display: none !important; }
+.muted { color: var(--gris); font-size: 13px; line-height: 1.5; }
+.t-right { text-align: right; }
+
+/* ---------- Barra superior ---------- */
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 10px 24px;
+  background: #fff;
+  border-bottom: 1px solid var(--borde);
+  position: sticky;
+  top: 0;
+  z-index: 50;
+}
+
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand-logo {
+  background: var(--azul);
+  color: #fff;
+  font-weight: 700;
+  padding: 6px 10px;
+  border-radius: 8px;
+  letter-spacing: 1px;
+}
+.brand-title { font-weight: 600; }
+
+.tabs { display: flex; gap: 6px; flex: 1; }
+.tab {
+  border: none;
+  background: transparent;
+  padding: 9px 16px;
+  border-radius: 8px;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 500;
+  color: var(--gris);
+}
+.tab:hover { background: #f0f4fa; color: var(--texto); }
+.tab.active { background: #e3edfb; color: var(--azul-osc); }
+
+.conn-status { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--gris); }
+.conn-status .dot { width: 9px; height: 9px; border-radius: 50%; background: #f0a500; }
+.conn-status.ok .dot { background: var(--verde); }
+.conn-status.error .dot { background: var(--rojo); }
+
+/* ---------- Vistas ---------- */
+.view { display: none; padding: 24px; }
+.view.active { display: block; }
+
+/* ---------- Panel de lista ---------- */
+.panel {
+  background: #fff;
+  border-radius: var(--radio);
+  box-shadow: var(--sombra);
+  max-width: 1100px;
+  margin: 0 auto;
+}
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 18px 22px;
+  border-bottom: 1px solid var(--borde);
+}
+.panel-head h2 { margin: 0; font-size: 18px; }
+.list-actions { display: flex; gap: 10px; }
+.list-actions input[type="search"] {
+  padding: 9px 12px;
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+  font: inherit;
+  width: 280px;
+}
+
+.table-wrap { overflow-x: auto; padding: 8px 10px 16px; }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: 11px 12px; text-align: left; font-size: 14px; }
+th { color: var(--gris); font-weight: 600; border-bottom: 2px solid var(--borde); }
+tbody tr { border-bottom: 1px solid #edf1f6; }
+tbody tr:hover { background: #f7fafd; }
+
+.empty-state { text-align: center; padding: 48px 0; color: var(--gris); }
+
+/* ---------- Botones ---------- */
+.btn {
+  border: 1px solid var(--borde);
+  background: #fff;
+  color: var(--texto);
+  padding: 9px 16px;
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background .15s;
+}
+.btn:hover { background: #f0f4fa; }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn.primary { background: var(--azul); border-color: var(--azul); color: #fff; }
+.btn.primary:hover { background: var(--azul-osc); }
+.btn.danger { color: var(--rojo); border-color: #f0c4c4; }
+.btn.danger:hover { background: #fdeaea; }
+.btn.small { padding: 5px 10px; font-size: 13px; }
+
+/* ---------- Toolbar de formulario/editor ---------- */
+.form-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  max-width: 1100px;
+  margin: 0 auto 16px;
+}
+.form-toolbar h2 { margin: 0; font-size: 18px; }
+.form-toolbar h2 small { color: var(--gris); font-weight: 400; font-size: 13px; }
+.toolbar-actions { display: flex; gap: 8px; }
+
+/* ---------- Hoja (tamaño carta) ---------- */
+.sheet-scroll { overflow-x: auto; display: flex; justify-content: center; }
+.sheet {
+  position: relative;
+  width: 816px;
+  min-height: 1056px;
+  background: #fff;
+  border-radius: 4px;
+  box-shadow: var(--sombra);
+  flex: 0 0 auto;
+}
+.editor-sheet {
+  background-image:
+    linear-gradient(to right, #f2f5fa 1px, transparent 1px),
+    linear-gradient(to bottom, #f2f5fa 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+
+/* ---------- Bloques de campo ---------- */
+.campo {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.campo > label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--gris);
+  text-transform: uppercase;
+  letter-spacing: .4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.campo input, .campo select, .campo textarea {
+  width: 100%;
+  flex: 1;
+  border: 1px solid var(--borde);
+  border-radius: 6px;
+  padding: 6px 8px;
+  font: inherit;
+  font-size: 14px;
+  background: #fbfcfe;
+}
+.campo textarea { resize: none; }
+.campo input:focus, .campo select:focus, .campo textarea:focus {
+  outline: 2px solid #9ec3f0;
+  border-color: var(--azul);
+}
+.campo.tipo-title {
+  justify-content: center;
+}
+.campo.tipo-title .titulo-seccion {
+  font-weight: 700;
+  color: var(--azul-osc);
+  border-bottom: 2px solid var(--azul);
+  padding-bottom: 4px;
+  font-size: 15px;
+}
+.campo.tipo-checkbox { flex-direction: row; align-items: center; gap: 8px; }
+.campo.tipo-checkbox > label { text-transform: none; font-size: 13px; }
+.campo.tipo-checkbox input { width: 18px; height: 18px; flex: 0 0 auto; }
+
+/* ---------- Editor: bloques arrastrables ---------- */
+.editor-sheet .campo { cursor: grab; user-select: none; }
+.editor-sheet .campo:active { cursor: grabbing; }
+.editor-sheet .campo input,
+.editor-sheet .campo select,
+.editor-sheet .campo textarea { pointer-events: none; background: #f4f7fb; }
+.editor-sheet .campo.seleccionado {
+  outline: 2px solid var(--azul);
+  outline-offset: 2px;
+  border-radius: 4px;
+  z-index: 10;
+}
+.editor-sheet .campo.arrastrando { opacity: .75; z-index: 20; box-shadow: 0 6px 18px rgba(16,42,80,.25); }
+
+.resize-handle {
+  position: absolute;
+  right: -5px;
+  top: 0;
+  bottom: 0;
+  width: 10px;
+  cursor: ew-resize;
+}
+.resize-handle-s {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -5px;
+  height: 10px;
+  cursor: ns-resize;
+}
+
+/* ---------- Layout del editor ---------- */
+.editor-layout {
+  display: flex;
+  gap: 20px;
+  max-width: 1160px;
+  margin: 0 auto;
+  align-items: flex-start;
+}
+.editor-layout .sheet-scroll { flex: 1; justify-content: flex-start; }
+
+.props-panel {
+  width: 280px;
+  flex: 0 0 auto;
+  background: #fff;
+  border-radius: var(--radio);
+  box-shadow: var(--sombra);
+  padding: 18px;
+  position: sticky;
+  top: 80px;
+}
+.props-panel h3 { margin: 0 0 12px; font-size: 15px; }
+.props-panel label { display: block; font-size: 13px; font-weight: 500; margin-bottom: 12px; }
+.props-panel input, .props-panel select {
+  width: 100%;
+  margin-top: 4px;
+  padding: 7px 9px;
+  border: 1px solid var(--borde);
+  border-radius: 6px;
+  font: inherit;
+  font-size: 14px;
+}
+.props-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
+
+/* ---------- Toast ---------- */
+.toast {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #263238;
+  color: #fff;
+  padding: 12px 22px;
+  border-radius: 8px;
+  font-size: 14px;
+  box-shadow: 0 4px 16px rgba(0,0,0,.25);
+  z-index: 100;
+  transition: opacity .3s;
+}
+.toast.ok { background: var(--verde); }
+.toast.error { background: var(--rojo); }
+
+/* ---------- Impresión ---------- */
+@media print {
+  .topbar, .form-toolbar, .toast, .props-panel { display: none !important; }
+  .view { display: none !important; padding: 0; }
+  #view-formulario { display: block !important; }
+  body { background: #fff; }
+  .sheet { box-shadow: none; border-radius: 0; }
+  .campo input, .campo select, .campo textarea {
+    border: none;
+    border-bottom: 1px solid #999;
+    border-radius: 0;
+    background: #fff;
+  }
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 900px) {
+  .editor-layout { flex-direction: column; }
+  .props-panel { width: 100%; position: static; }
+  .topbar { flex-wrap: wrap; }
+}
