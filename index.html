@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AMB · Historia Clínica</title>
+  <link rel="icon" id="favicon" href="favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/styles.css" />
@@ -11,16 +12,22 @@
 <body>
   <header class="topbar">
     <div class="brand">
-      <span class="brand-logo">AMB</span>
-      <span class="brand-title">Historia Clínica</span>
+      <img id="brandLogo" class="brand-img hidden" alt="Logo" />
+      <span class="brand-logo" id="brandBadge">AMB</span>
+      <span class="brand-title" id="brandTitle">Historia Clínica</span>
     </div>
     <nav class="tabs">
       <button class="tab active" data-view="lista">📋 Historias</button>
       <button class="tab" data-view="formulario">📝 Nueva Historia</button>
-      <button class="tab" data-view="editor">🎨 Editor de Formato</button>
+      <button class="tab hidden" data-view="editor" id="tabEditor">🎨 Editor de Formato</button>
+      <button class="tab hidden" data-view="admin" id="tabAdmin">⚙️ Administración</button>
     </nav>
     <div class="conn-status" id="connStatus" title="Estado de conexión con Supabase">
       <span class="dot"></span><span class="conn-text">Conectando…</span>
+    </div>
+    <div class="user-chip hidden" id="userChip">
+      <span id="userNombre"></span>
+      <button class="btn small" id="btnSalir">Salir</button>
     </div>
   </header>
 
@@ -147,6 +154,59 @@
       </aside>
     </div>
   </main>
+
+  <!-- ============ VISTA: ADMINISTRACIÓN (solo admin) ============ -->
+  <main id="view-admin" class="view">
+    <div class="panel">
+      <div class="panel-head"><h2>🏢 Configuración de la empresa</h2></div>
+      <div class="admin-body">
+        <label>Nombre de la aplicación / empresa
+          <input id="cfgNombre" type="text" placeholder="AMB · Historia Clínica" />
+        </label>
+        <div class="cfg-logo-row">
+          <img id="cfgLogoPreview" class="cfg-logo-preview hidden" alt="Logo" />
+          <button class="btn" id="btnCfgLogo" type="button">📷 Subir logo…</button>
+          <button class="btn danger small hidden" id="btnCfgLogoQuitar" type="button">Quitar logo</button>
+          <input type="file" id="inpCfgLogo" accept="image/*" class="hidden" />
+        </div>
+        <p class="muted">El nombre y el logo aparecen en la barra superior y en la pantalla de inicio de sesión. El logo también se usa como favicon (ícono de la pestaña).</p>
+        <button class="btn primary" id="btnGuardarConfig">💾 Guardar configuración</button>
+      </div>
+    </div>
+    <div class="panel panel-sep">
+      <div class="panel-head"><h2>👥 Usuarios y roles</h2></div>
+      <div class="table-wrap">
+        <table id="tablaUsuarios">
+          <thead>
+            <tr><th>Nombre</th><th>Correo</th><th>Rol</th><th>Creado</th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p class="muted admin-nota">Los usuarios se registran desde la pantalla de inicio de sesión (el primero registrado es administrador). <strong>admin</strong>: gestiona formatos, empresa y usuarios. <strong>profesional</strong>: crea y edita historias. Para eliminar un usuario hazlo desde Supabase → Authentication → Users.</p>
+    </div>
+  </main>
+
+  <!-- ============ PANTALLA DE INICIO DE SESIÓN ============ -->
+  <div id="loginOverlay" class="login-overlay hidden">
+    <div class="login-card">
+      <img id="loginLogo" class="login-logo hidden" alt="Logo" />
+      <div class="login-nombre" id="loginNombre">AMB · Historia Clínica</div>
+      <h3 id="loginTitulo">Iniciar sesión</h3>
+      <label class="hidden" id="wrapRegNombre">Nombre completo
+        <input type="text" id="regNombre" autocomplete="name" />
+      </label>
+      <label>Correo electrónico
+        <input type="email" id="loginEmail" autocomplete="email" />
+      </label>
+      <label>Contraseña
+        <input type="password" id="loginPass" autocomplete="current-password" />
+      </label>
+      <div id="loginError" class="login-error hidden"></div>
+      <button class="btn primary login-btn" id="btnLogin">Ingresar</button>
+      <button class="btn-link" id="btnToggleRegistro" type="button">¿No tienes cuenta? Regístrate</button>
+    </div>
+  </div>
 
   <div id="toast" class="toast hidden"></div>
 

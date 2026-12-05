@@ -17,6 +17,7 @@ const Editor = (() => {
     layout.forEach(campo => sheet.appendChild(crearBloque(campo)));
     ajustarAltoHoja(sheet);
     actualizarPanel();
+    window.dispatchEvent(new Event("resize")); // recalcula la escala responsive
   }
 
   function ajustarAltoHoja(sheet) {
@@ -109,8 +110,10 @@ const Editor = (() => {
   function iniciarDrag(e, campo, div, modo) {
     e.preventDefault();
     seleccionar(campo.id);
+    // factor de escala de la hoja (responsive) para convertir px de pantalla a px de hoja
+    const esc = hoja().getBoundingClientRect().width / hoja().offsetWidth || 1;
     drag = {
-      campo, div, modo,
+      campo, div, modo, esc,
       startX: e.clientX, startY: e.clientY,
       origX: campo.x, origY: campo.y, origW: campo.w, origH: campo.h
     };
@@ -121,8 +124,8 @@ const Editor = (() => {
 
   function moverDrag(e) {
     if (!drag) return;
-    const dx = e.clientX - drag.startX;
-    const dy = e.clientY - drag.startY;
+    const dx = (e.clientX - drag.startX) / drag.esc;
+    const dy = (e.clientY - drag.startY) / drag.esc;
     const c = drag.campo;
 
     if (drag.modo === "move") {

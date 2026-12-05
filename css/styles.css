@@ -39,6 +39,7 @@ body {
 }
 
 .brand { display: flex; align-items: center; gap: 10px; }
+.brand-img { height: 34px; max-width: 130px; object-fit: contain; }
 .brand-logo {
   background: var(--azul);
   color: #fff;
@@ -67,6 +68,74 @@ body {
 .conn-status .dot { width: 9px; height: 9px; border-radius: 50%; background: #f0a500; }
 .conn-status.ok .dot { background: var(--verde); }
 .conn-status.error .dot { background: var(--rojo); }
+
+.user-chip { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; }
+
+/* ---------- Pantalla de inicio de sesión ---------- */
+.login-overlay {
+  position: fixed;
+  inset: 0;
+  background: var(--fondo);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 150;
+  padding: 20px;
+}
+.login-card {
+  background: #fff;
+  border-radius: 14px;
+  box-shadow: var(--sombra);
+  padding: 32px 28px;
+  width: 100%;
+  max-width: 380px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.login-logo { max-height: 64px; object-fit: contain; align-self: center; }
+.login-nombre { text-align: center; font-weight: 700; color: var(--azul-osc); font-size: 19px; }
+.login-card h3 { margin: 0; font-size: 14px; color: var(--gris); text-align: center; font-weight: 500; }
+.login-card label { font-size: 13px; font-weight: 500; }
+.login-card input {
+  width: 100%;
+  margin-top: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+  font: inherit;
+}
+.login-error { background: #fdeaea; color: var(--rojo); padding: 9px 12px; border-radius: 8px; font-size: 13px; }
+.login-error.info { background: #e8f4fd; color: var(--azul-osc); }
+.login-btn { padding: 11px; }
+.btn-link { background: none; border: none; color: var(--azul); cursor: pointer; font: inherit; font-size: 13px; }
+.btn-link:hover { text-decoration: underline; }
+
+/* ---------- Administración ---------- */
+.panel-sep { margin-top: 20px; }
+.admin-body { padding: 18px 22px; display: flex; flex-direction: column; gap: 14px; max-width: 520px; }
+.admin-body label { font-size: 13px; font-weight: 500; }
+.admin-body input[type="text"] {
+  width: 100%;
+  margin-top: 4px;
+  padding: 9px 11px;
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+  font: inherit;
+}
+.admin-body .btn.primary { align-self: flex-start; }
+.cfg-logo-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.cfg-logo-preview {
+  height: 48px;
+  max-width: 150px;
+  object-fit: contain;
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+  padding: 4px;
+  background: #fff;
+}
+.admin-nota { padding: 0 22px 16px; }
+.sel-rol { padding: 6px 8px; border: 1px solid var(--borde); border-radius: 6px; font: inherit; font-size: 13px; }
 
 /* ---------- Vistas ---------- */
 .view { display: none; padding: 24px; }
@@ -460,4 +529,23 @@ tbody tr:hover { background: #f7fafd; }
   .editor-layout { flex-direction: column; }
   .props-panel { width: 100%; position: static; }
   .topbar { flex-wrap: wrap; }
+}
+
+@media (max-width: 700px) {
+  .topbar { padding: 8px 10px; gap: 8px; }
+  .brand-title { display: none; }
+  .tabs { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .tab { padding: 8px 10px; font-size: 13px; white-space: nowrap; }
+  .conn-status .conn-text { display: none; }
+  .user-chip span { max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .view { padding: 12px 8px; }
+  .panel-head { padding: 14px; }
+  .list-actions { width: 100%; }
+  .list-actions input[type="search"] { flex: 1; width: auto; min-width: 0; }
+  .form-toolbar { margin-bottom: 10px; gap: 8px; }
+  .form-toolbar h2 { font-size: 16px; }
+  .toolbar-actions { width: 100%; }
+  .sel-inline select, .inp-nombre { max-width: 150px; }
+  th, td { padding: 8px 8px; font-size: 13px; }
+  .sheet-scroll { justify-content: flex-start; }
 }
