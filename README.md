@@ -1,6 +1,6 @@
 # AMB · Historia Clínica
 
-Aplicación web de **historia clínica** con **editor visual del formato** (arrastra los campos con el mouse para reubicarlos y redimensionarlos) y base de datos en **Supabase**. Es un sitio 100 % estático: funciona en **GitHub Pages** y luego puede migrarse tal cual a **Hostinger**.
+Aplicación web de **historia clínica** con **editor visual del formato** (arrastra los campos con el mouse para reubicarlos y redimensionarlos), **inicio de sesión con roles** y base de datos en **Supabase**. Es un sitio 100 % estático: funciona en **GitHub Pages** y luego puede migrarse tal cual a **Hostinger**. Diseño **responsive** (funciona en computador, tablet y celular).
 
 🔗 **Demo (GitHub Pages):** https://arbeygira.github.io/AMB/
 
@@ -20,6 +20,13 @@ Aplicación web de **historia clínica** con **editor visual del formato** (arra
   - 📷 **Fotos para atenciones APH**: campo tipo "Fotos" que permite **tomar foto con la cámara** (en celular/tablet) o **subir imágenes** desde el dispositivo. Galería de miniaturas con visor ampliado (clic en la foto) y borrado individual. En el formato por defecto la sección "Registro fotográfico (APH)" se despliega al marcar la casilla "¿Atención prehospitalaria (APH)?".
   - 🗂 **Varios formatos**: crea, duplica, renombra y elimina formatos; cada historia recuerda el formato con que fue creada.
 - ☁️ **Supabase**: las historias y los formatos se guardan en la nube. Si no hay conexión, los formatos usan respaldo local (localStorage).
+- 🔐 **Inicio de sesión y roles** (Supabase Auth):
+  - Registro e inicio de sesión con correo y contraseña. **El primer usuario registrado es administrador.**
+  - Rol **admin**: gestiona formatos, configuración de la empresa y usuarios.
+  - Rol **profesional**: crea y edita historias clínicas.
+  - La seguridad se aplica también en la base de datos (políticas RLS): sin sesión no hay acceso a historias ni formatos.
+- 🏢 **Configuración de la empresa** (pestaña Administración, solo admin): nombre de la aplicación y logo propios, que aparecen en la barra superior, la pantalla de login y como favicon.
+- 📱 **Responsive**: en pantallas pequeñas la hoja se escala automáticamente y la interfaz se adapta.
 
 ## Configuración inicial (una sola vez)
 
@@ -27,7 +34,9 @@ Aplicación web de **historia clínica** con **editor visual del formato** (arra
 
 1. Entra a tu proyecto: https://wrceouwlrkrlksqktbiy.supabase.co
 2. Ve a **SQL Editor → New query**.
-3. Copia el contenido de [`sql/schema.sql`](sql/schema.sql), pégalo y presiona **Run**.
+3. Ejecuta [`sql/schema.sql`](sql/schema.sql) y después [`sql/actualizacion-01.sql`](sql/actualizacion-01.sql).
+4. En **Authentication → Providers → Email** desactiva **"Confirm email"** (para que el registro sea inmediato) o déjalo activo si prefieres confirmación por correo.
+5. Abre la página y **regístrate**: la primera cuenta creada queda como administrador.
 
 ### 2. Activar GitHub Pages
 
@@ -51,12 +60,6 @@ sql/schema.sql          → Script de creación de tablas y políticas
 
 Cuando quieras pasar a Hostinger, solo sube los archivos del proyecto (todo excepto la carpeta `sql/`) a la carpeta `public_html` por el **Administrador de archivos** o por FTP. No requiere PHP ni base de datos en Hostinger: la base de datos sigue siendo Supabase.
 
-## Seguridad (importante para producción)
+## Seguridad
 
-Las políticas del script SQL permiten acceso anónimo para que la demo funcione sin inicio de sesión. Antes de usarla con pacientes reales:
-
-1. Activa **Supabase Auth** (correo/contraseña).
-2. Cambia las políticas RLS a `to authenticated`.
-3. Agrega la pantalla de inicio de sesión en la app.
-
-Las historias clínicas contienen datos sensibles: no publiques datos reales mientras el acceso sea anónimo.
+Con la actualización 01, el acceso a historias y formatos requiere inicio de sesión (políticas RLS por usuario autenticado). Los formatos y la configuración solo los modifican administradores. Para eliminar usuarios usa el panel de Supabase (**Authentication → Users**).
