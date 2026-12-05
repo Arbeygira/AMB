@@ -175,6 +175,28 @@
     </div>
     <div class="panel panel-sep">
       <div class="panel-head"><h2>👥 Usuarios y roles</h2></div>
+      <div class="admin-body crear-usuario">
+        <strong>➕ Crear usuario</strong>
+        <div class="crear-grid">
+          <label>Nombre completo
+            <input id="nuNombre" type="text" placeholder="Nombre del usuario" />
+          </label>
+          <label>Correo electrónico
+            <input id="nuEmail" type="email" placeholder="correo@ejemplo.com" />
+          </label>
+          <label>Contraseña inicial
+            <input id="nuPass" type="text" placeholder="Mínimo 6 caracteres" />
+          </label>
+          <label>Rol
+            <select id="nuRol">
+              <option value="profesional">profesional</option>
+              <option value="admin">admin</option>
+            </select>
+          </label>
+        </div>
+        <button class="btn primary" id="btnCrearUsuario">Crear usuario</button>
+        <p class="muted">Entrega al usuario su correo y contraseña inicial para que ingrese.</p>
+      </div>
       <div class="table-wrap">
         <table id="tablaUsuarios">
           <thead>
@@ -183,7 +205,7 @@
           <tbody></tbody>
         </table>
       </div>
-      <p class="muted admin-nota">Los usuarios se registran desde la pantalla de inicio de sesión (el primero registrado es administrador). <strong>admin</strong>: gestiona formatos, empresa y usuarios. <strong>profesional</strong>: crea y edita historias. Para eliminar un usuario hazlo desde Supabase → Authentication → Users.</p>
+      <p class="muted admin-nota"><strong>admin</strong>: gestiona formatos, empresa y usuarios. <strong>profesional</strong>: crea y edita historias. <strong>pendiente</strong>: sin acceso (cuentas sin aprobar). Para eliminar un usuario hazlo desde Supabase → Authentication → Users.</p>
     </div>
   </main>
 
@@ -193,9 +215,6 @@
       <img id="loginLogo" class="login-logo hidden" alt="Logo" />
       <div class="login-nombre" id="loginNombre">AMB · Historia Clínica</div>
       <h3 id="loginTitulo">Iniciar sesión</h3>
-      <label class="hidden" id="wrapRegNombre">Nombre completo
-        <input type="text" id="regNombre" autocomplete="name" />
-      </label>
       <label>Correo electrónico
         <input type="email" id="loginEmail" autocomplete="email" />
       </label>
@@ -204,7 +223,7 @@
       </label>
       <div id="loginError" class="login-error hidden"></div>
       <button class="btn primary login-btn" id="btnLogin">Ingresar</button>
-      <button class="btn-link" id="btnToggleRegistro" type="button">¿No tienes cuenta? Regístrate</button>
+      <p class="login-nota">¿No tienes cuenta? Solicítala al administrador.</p>
     </div>
   </div>
 

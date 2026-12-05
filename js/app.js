@@ -10,7 +10,6 @@ const App = (() => {
   let online = false;        // hay conexión con Supabase
   let usuario = null;        // usuario autenticado (Supabase Auth)
   let perfil = null;         // {rol, nombre} del usuario
-  let registrando = false;   // la pantalla de login está en modo registro
   let appIniciada = false;   // ya se cargaron datos tras iniciar sesión
   let config = { nombre: "AMB · Historia Clínica", logo: "" };
 
@@ -88,7 +87,8 @@ const App = (() => {
   }
 
   async function iniciarApp() {
-    await cargarPerfil();
+    const autorizado = await cargarPerfil();
+    if (!autorizado) return;
     await cargarFormatos();
     renderFormulario({});
     mostrarVista("lista");
@@ -101,10 +101,17 @@ const App = (() => {
       data = resp.data;
     } catch (e) { /* tabla aún no creada */ }
     perfil = data || { rol: "profesional", nombre: usuario.email };
+    if (perfil.rol === "pendiente") {
+      // Cuenta sin aprobar: se cierra la sesión y se informa
+      mostrarErrorLogin("Tu cuenta está pendiente de aprobación por el administrador.", true);
+      await sb.auth.signOut();
+      return false;
+    }
     $("#userNombre").textContent =
       (perfil.nombre || usuario.email) + (perfil.rol === "admin" ? " · admin" : "");
     $("#userChip").classList.remove("hidden");
     aplicarRol();
+    return true;
   }
 
   function aplicarRol() {
@@ -140,36 +147,12 @@ const App = (() => {
     if (!email || !pass) { mostrarErrorLogin("Ingresa correo y contraseña."); return; }
     $("#btnLogin").disabled = true;
     try {
-      if (registrando) {
-        const nombre = $("#regNombre").value.trim();
-        const { data, error } = await sb.auth.signUp({
-          email, password: pass, options: { data: { nombre } }
-        });
-        if (error) { mostrarErrorLogin(traducirErrorAuth(error.message)); return; }
-        if (!data.session) {
-          mostrarErrorLogin("Cuenta creada. Revisa tu correo para confirmarla y luego inicia sesión.", true);
-          alternarRegistro(false);
-          return;
-        }
-      } else {
-        const { error } = await sb.auth.signInWithPassword({ email, password: pass });
-        if (error) { mostrarErrorLogin(traducirErrorAuth(error.message)); return; }
-      }
+      const { error } = await sb.auth.signInWithPassword({ email, password: pass });
+      if (error) { mostrarErrorLogin(traducirErrorAuth(error.message)); return; }
       $("#loginError").classList.add("hidden");
     } finally {
       $("#btnLogin").disabled = false;
     }
-  }
-
-  function alternarRegistro(valor) {
-    registrando = typeof valor === "boolean" ? valor : !registrando;
-    $("#wrapRegNombre").classList.toggle("hidden", !registrando);
-    $("#loginTitulo").textContent = registrando ? "Crear cuenta" : "Iniciar sesión";
-    $("#btnLogin").textContent = registrando ? "Registrarme" : "Ingresar";
-    $("#btnToggleRegistro").textContent = registrando
-      ? "¿Ya tienes cuenta? Inicia sesión"
-      : "¿No tienes cuenta? Regístrate";
-    $("#loginError").classList.add("hidden");
   }
 
   async function salir() {
@@ -220,6 +203,37 @@ const App = (() => {
   }
 
   // ---------- Usuarios y roles ----------
+  async function crearUsuario() {
+    const nombre = $("#nuNombre").value.trim();
+    const email = $("#nuEmail").value.trim();
+    const pass = $("#nuPass").value;
+    const rol = $("#nuRol").value;
+    if (!nombre || !email || !pass) { toast("Completa nombre, correo y contraseña", "error"); return; }
+    if (pass.length < 6) { toast("La contraseña debe tener al menos 6 caracteres", "error"); return; }
+    $("#btnCrearUsuario").disabled = true;
+    try {
+      // Cliente temporal: crea la cuenta SIN afectar la sesión del administrador
+      const sbTemp = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+        auth: { persistSession: false, autoRefreshToken: false, storageKey: "amb-temp" }
+      });
+      const { data, error } = await sbTemp.auth.signUp({
+        email, password: pass, options: { data: { nombre } }
+      });
+      if (error) { toast("Error: " + traducirErrorAuth(error.message), "error"); return; }
+      // El trigger lo deja 'pendiente'; el admin le asigna el rol elegido
+      const nuevoId = data.user && data.user.id;
+      if (nuevoId) {
+        const { error: e2 } = await sb.from("perfiles").update({ rol, nombre }).eq("id", nuevoId);
+        if (e2) { toast("Usuario creado, pero no se pudo asignar el rol: " + e2.message, "error"); }
+      }
+      toast(`✔ Usuario ${email} creado con rol ${rol}`, "ok");
+      $("#nuNombre").value = ""; $("#nuEmail").value = ""; $("#nuPass").value = "";
+      cargarUsuarios();
+    } finally {
+      $("#btnCrearUsuario").disabled = false;
+    }
+  }
+
   async function cargarUsuarios() {
     const { data, error } = await sb.from("perfiles").select("*").order("creado_en");
     const tbody = $("#tablaUsuarios tbody");
@@ -235,6 +249,7 @@ const App = (() => {
           <select class="sel-rol" onchange="App.cambiarRol('${u.id}', this.value)" ${u.id === usuario.id ? "disabled title=\"No puedes cambiar tu propio rol\"" : ""}>
             <option value="profesional" ${u.rol === "profesional" ? "selected" : ""}>profesional</option>
             <option value="admin" ${u.rol === "admin" ? "selected" : ""}>admin</option>
+            <option value="pendiente" ${u.rol === "pendiente" ? "selected" : ""}>pendiente (sin acceso)</option>
           </select>
         </td>
         <td>${fecha(u.creado_en)}</td>
@@ -677,12 +692,12 @@ const App = (() => {
       formatoFormId = e.target.value;
       renderFormulario(datos);
     });
-    // Inicio de sesión / registro
+    // Inicio de sesión
     $("#btnLogin").addEventListener("click", enviarLogin);
-    $("#btnToggleRegistro").addEventListener("click", () => alternarRegistro());
     $("#loginPass").addEventListener("keydown", e => { if (e.key === "Enter") enviarLogin(); });
     $("#btnSalir").addEventListener("click", salir);
     // Administración
+    $("#btnCrearUsuario").addEventListener("click", crearUsuario);
     $("#btnGuardarConfig").addEventListener("click", guardarConfig);
     $("#btnCfgLogo").addEventListener("click", () => $("#inpCfgLogo").click());
     $("#inpCfgLogo").addEventListener("change", () => {

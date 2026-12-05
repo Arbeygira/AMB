@@ -21,10 +21,11 @@ Aplicación web de **historia clínica** con **editor visual del formato** (arra
   - 🗂 **Varios formatos**: crea, duplica, renombra y elimina formatos; cada historia recuerda el formato con que fue creada.
 - ☁️ **Supabase**: las historias y los formatos se guardan en la nube. Si no hay conexión, los formatos usan respaldo local (localStorage).
 - 🔐 **Inicio de sesión y roles** (Supabase Auth):
-  - Registro e inicio de sesión con correo y contraseña. **El primer usuario registrado es administrador.**
+  - Solo el **administrador crea los usuarios** desde la pestaña Administración (no hay registro público).
   - Rol **admin**: gestiona formatos, configuración de la empresa y usuarios.
   - Rol **profesional**: crea y edita historias clínicas.
-  - La seguridad se aplica también en la base de datos (políticas RLS): sin sesión no hay acceso a historias ni formatos.
+  - Rol **pendiente**: sin acceso (cualquier cuenta creada por fuera de la app queda bloqueada hasta que el admin la apruebe).
+  - La seguridad se aplica también en la base de datos (políticas RLS): sin sesión aprobada no hay acceso a historias ni formatos.
 - 🏢 **Configuración de la empresa** (pestaña Administración, solo admin): nombre de la aplicación y logo propios, que aparecen en la barra superior, la pantalla de login y como favicon.
 - 📱 **Responsive**: en pantallas pequeñas la hoja se escala automáticamente y la interfaz se adapta.
 
@@ -34,9 +35,9 @@ Aplicación web de **historia clínica** con **editor visual del formato** (arra
 
 1. Entra a tu proyecto: https://wrceouwlrkrlksqktbiy.supabase.co
 2. Ve a **SQL Editor → New query**.
-3. Ejecuta [`sql/schema.sql`](sql/schema.sql) y después [`sql/actualizacion-01.sql`](sql/actualizacion-01.sql).
-4. En **Authentication → Providers → Email** desactiva **"Confirm email"** (para que el registro sea inmediato) o déjalo activo si prefieres confirmación por correo.
-5. Abre la página y **regístrate**: la primera cuenta creada queda como administrador.
+3. Ejecuta [`sql/schema.sql`](sql/schema.sql), después [`sql/actualizacion-01.sql`](sql/actualizacion-01.sql) y [`sql/actualizacion-02.sql`](sql/actualizacion-02.sql).
+4. En **Authentication → Providers → Email** desactiva **"Confirm email"**.
+5. Crea la cuenta del administrador en Supabase (**Authentication → Users → Add user**, con "Auto Confirm"). El primer perfil creado queda como admin. Después crea el resto de usuarios desde la app (⚙️ Administración → Crear usuario).
 
 ### 2. Activar GitHub Pages
 
