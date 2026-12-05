@@ -33,6 +33,10 @@ const Editor = (() => {
       width: campo.w + "px", height: campo.h + "px"
     });
     if (campo.id === seleccionado) div.classList.add("seleccionado");
+    if (campo.visible_si) {
+      div.classList.add("condicional");
+      div.title = "Campo condicional: se muestra solo si se marca la casilla asociada";
+    }
 
     div.innerHTML = contenidoCampo(campo, true);
 
@@ -55,6 +59,12 @@ const Editor = (() => {
     switch (campo.type) {
       case "title":
         return `<div class="titulo-seccion">${esc(campo.label)}</div>`;
+      case "image":
+        return campo.src
+          ? `<img class="img-campo" src="${campo.src}" alt="${esc(campo.label)}" />`
+          : `<div class="img-placeholder">📷 ${esc(campo.label || "Imagen")}<br><small>Selecciónala y usa «Subir imagen…»</small></div>`;
+      case "label":
+        return `<div class="texto-estatico">${esc(campo.text || campo.label).replace(/\n/g, "<br>")}</div>`;
       case "textarea":
         return `<label>${esc(campo.label)}</label><textarea ${dis} data-campo="${campo.id}"></textarea>`;
       case "select": {
@@ -140,8 +150,21 @@ const Editor = (() => {
     document.getElementById("propLabel").value = c.label;
     document.getElementById("propTipo").value = c.type;
     document.getElementById("propOpciones").value = (c.options || []).join(", ");
-    document.getElementById("propOpcionesWrap").classList.toggle("hidden", c.type !== "select");
+    document.getElementById("propTexto").value = c.text || "";
+    // Casillas disponibles para condicionar la visibilidad de este campo
+    const selCond = document.getElementById("propCondicion");
+    selCond.innerHTML = '<option value="">(siempre visible)</option>' +
+      layout.filter(f => f.type === "checkbox" && f.id !== c.id)
+        .map(f => `<option value="${f.id}">${esc(f.label)}</option>`).join("");
+    selCond.value = c.visible_si || "";
+    mostrarWraps(c.type);
     sincronizarProps(c);
+  }
+
+  function mostrarWraps(tipo) {
+    document.getElementById("propOpcionesWrap").classList.toggle("hidden", tipo !== "select");
+    document.getElementById("propTextoWrap").classList.toggle("hidden", tipo !== "label");
+    document.getElementById("propImagenWrap").classList.toggle("hidden", tipo !== "image");
   }
 
   function sincronizarProps(c) {
@@ -161,9 +184,12 @@ const Editor = (() => {
       c.options = document.getElementById("propOpciones").value
         .split(",").map(s => s.trim()).filter(Boolean);
     }
+    if (c.type === "label") c.text = document.getElementById("propTexto").value;
+    const cond = document.getElementById("propCondicion").value;
+    if (cond) c.visible_si = cond; else delete c.visible_si;
     c.x = num("propX", c.x); c.y = num("propY", c.y);
     c.w = Math.max(64, num("propW", c.w)); c.h = Math.max(28, num("propH", c.h));
-    document.getElementById("propOpcionesWrap").classList.toggle("hidden", c.type !== "select");
+    mostrarWraps(c.type);
     render();
     seleccionar(c.id);
   }
@@ -191,6 +217,26 @@ const Editor = (() => {
     render();
   }
 
+  // ---------- Carga de imágenes (encabezado / logo) ----------
+  // Redimensiona la imagen a máx. 1000px y la guarda como data URL dentro del formato.
+  function procesarImagen(file, cb) {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      const MAX = 1000;
+      const factor = Math.min(1, MAX / Math.max(img.width, img.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(img.width * factor);
+      canvas.height = Math.round(img.height * factor);
+      canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+      URL.revokeObjectURL(url);
+      const esPng = file.type === "image/png";
+      cb(canvas.toDataURL(esPng ? "image/png" : "image/jpeg", 0.85));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); cb(null); };
+    img.src = url;
+  }
+
   // ---------- API pública ----------
   function cargar(datos) {
     layout = JSON.parse(JSON.stringify(datos && datos.length ? datos : LAYOUT_DEFAULT));
@@ -205,8 +251,23 @@ const Editor = (() => {
   function init() {
     document.getElementById("btnAgregarCampo").addEventListener("click", agregarCampo);
     document.getElementById("btnEliminarCampo").addEventListener("click", eliminarCampo);
-    ["propLabel", "propTipo", "propOpciones", "propX", "propY", "propW", "propH"].forEach(id =>
+    ["propLabel", "propTipo", "propOpciones", "propTexto", "propCondicion", "propX", "propY", "propW", "propH"].forEach(id =>
       document.getElementById(id).addEventListener("change", aplicarProps));
+    // Subida de imagen para el campo seleccionado
+    const inpImagen = document.getElementById("inpImagen");
+    document.getElementById("btnSubirImagen").addEventListener("click", () => inpImagen.click());
+    inpImagen.addEventListener("change", () => {
+      const c = campoSel();
+      const file = inpImagen.files[0];
+      inpImagen.value = "";
+      if (!c || !file) return;
+      procesarImagen(file, dataUrl => {
+        if (!dataUrl) return;
+        c.src = dataUrl;
+        render();
+        seleccionar(c.id);
+      });
+    });
     // clic en zona vacía deselecciona
     hoja().addEventListener("mousedown", e => {
       if (e.target === hoja()) seleccionar(null);

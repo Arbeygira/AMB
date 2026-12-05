@@ -60,6 +60,9 @@
     <div class="form-toolbar">
       <h2 id="formTitulo">Nueva historia clínica</h2>
       <div class="toolbar-actions">
+        <label class="sel-inline">Formato
+          <select id="selFormatoForm"></select>
+        </label>
         <button class="btn" id="btnImprimir">🖨️ Imprimir</button>
         <button class="btn primary" id="btnGuardarHistoria">💾 Guardar</button>
       </div>
@@ -74,9 +77,22 @@
     <div class="form-toolbar">
       <h2>Editor de formato <small>— arrastra los campos con el mouse para reubicarlos</small></h2>
       <div class="toolbar-actions">
+        <label class="sel-inline">Formato
+          <select id="selFormato"></select>
+        </label>
+        <input type="text" id="inpNombreFormato" class="inp-nombre" placeholder="Nombre del formato" title="Nombre del formato seleccionado" />
+        <button class="btn" id="btnNuevoFormato" title="Crear un formato nuevo">＋ Nuevo</button>
+        <button class="btn" id="btnDuplicarFormato" title="Duplicar el formato actual">⧉ Duplicar</button>
+        <button class="btn danger" id="btnEliminarFormato" title="Eliminar el formato actual">🗑 Formato</button>
+      </div>
+    </div>
+    <div class="form-toolbar">
+      <div class="toolbar-actions">
         <button class="btn" id="btnAgregarCampo">＋ Agregar campo</button>
-        <button class="btn danger" id="btnEliminarCampo" disabled>🗑 Eliminar</button>
+        <button class="btn danger" id="btnEliminarCampo" disabled>🗑 Eliminar campo</button>
         <button class="btn" id="btnRestablecer">↺ Restablecer</button>
+      </div>
+      <div class="toolbar-actions">
         <button class="btn primary" id="btnGuardarFormato">💾 Guardar formato</button>
       </div>
     </div>
@@ -100,10 +116,24 @@
               <option value="select">Lista desplegable</option>
               <option value="checkbox">Casilla</option>
               <option value="title">Título de sección</option>
+              <option value="image">Imagen / Logo</option>
+              <option value="label">Texto fijo / Pie de página</option>
             </select>
           </label>
           <label id="propOpcionesWrap" class="hidden">Opciones (separadas por coma)
             <input type="text" id="propOpciones" placeholder="Opción 1, Opción 2" />
+          </label>
+          <label id="propTextoWrap" class="hidden">Texto a mostrar
+            <textarea id="propTexto" rows="3" placeholder="Ej: Clínica AMB · Calle 123 · Tel 300 000 0000"></textarea>
+          </label>
+          <div id="propImagenWrap" class="hidden">
+            <button class="btn small" id="btnSubirImagen" type="button">📷 Subir imagen…</button>
+            <input type="file" id="inpImagen" accept="image/*" class="hidden" />
+          </div>
+          <label>Mostrar solo si está marcada la casilla
+            <select id="propCondicion">
+              <option value="">(siempre visible)</option>
+            </select>
           </label>
           <div class="props-grid">
             <label>X <input type="number" id="propX" min="0" step="8" /></label>

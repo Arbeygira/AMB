@@ -7,14 +7,17 @@ Aplicación web de **historia clínica** con **editor visual del formato** (arra
 ## Funcionalidades
 
 - 📋 **Listado de historias**: búsqueda por nombre o documento, abrir, editar y eliminar.
-- 📝 **Formulario de historia clínica**: datos del paciente, consulta, antecedentes, signos vitales, examen físico, diagnóstico y plan. Impresión en tamaño carta (`🖨️ Imprimir`).
+- 📝 **Formulario de historia clínica**: datos del paciente, consulta, antecedentes, signos vitales, examen físico, diagnóstico y plan. Impresión en tamaño carta (`🖨️ Imprimir`). Selector de formato para elegir el diseño con el que se diligencia cada historia.
 - 🎨 **Editor de formato**: 
   - Arrastra cualquier campo con el mouse para cambiar su posición.
   - Redimensiona con el borde derecho (ancho) e inferior (alto).
-  - Agrega campos nuevos (texto, texto largo, fecha, número, lista, casilla, títulos).
+  - Agrega campos nuevos (texto, texto largo, fecha, número, lista, casilla, títulos, **imagen/logo**, **texto fijo/pie de página**).
   - Edita etiqueta, tipo y opciones desde el panel de propiedades.
-  - El diseño se guarda en Supabase y se aplica automáticamente al formulario.
-- ☁️ **Supabase**: las historias y el formato se guardan en la nube. Si no hay conexión, el formato usa respaldo local (localStorage).
+  - 📷 **Imagen de encabezado**: agrega un campo tipo "Imagen / Logo", selecciónalo y usa «Subir imagen…».
+  - 📄 **Pie de página**: campo tipo "Texto fijo / Pie de página" con el texto que quieras.
+  - ⤷ **Campos condicionales**: cualquier campo puede mostrarse solo cuando se marca una casilla (ej.: al marcar "¿Requiere traslado?" se despliegan "¿A dónde se traslada?" y "¿Quién recibe?"). Configúralo en "Mostrar solo si está marcada la casilla".
+  - 🗂 **Varios formatos**: crea, duplica, renombra y elimina formatos; cada historia recuerda el formato con que fue creada.
+- ☁️ **Supabase**: las historias y los formatos se guardan en la nube. Si no hay conexión, los formatos usan respaldo local (localStorage).
 
 ## Configuración inicial (una sola vez)
 

@@ -140,7 +140,19 @@ tbody tr:hover { background: #f7fafd; }
 }
 .form-toolbar h2 { margin: 0; font-size: 18px; }
 .form-toolbar h2 small { color: var(--gris); font-weight: 400; font-size: 13px; }
-.toolbar-actions { display: flex; gap: 8px; }
+.toolbar-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+.sel-inline { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; color: var(--gris); }
+.sel-inline select, .inp-nombre {
+  padding: 8px 10px;
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+  font: inherit;
+  font-size: 14px;
+  background: #fff;
+  max-width: 200px;
+}
+.inp-nombre { width: 170px; }
 
 /* ---------- Hoja (tamaño carta) ---------- */
 .sheet-scroll { overflow-x: auto; display: flex; justify-content: center; }
@@ -206,6 +218,45 @@ tbody tr:hover { background: #f7fafd; }
 .campo.tipo-checkbox > label { text-transform: none; font-size: 13px; }
 .campo.tipo-checkbox input { width: 18px; height: 18px; flex: 0 0 auto; }
 
+/* Imagen (logo / encabezado) */
+.campo.tipo-image { justify-content: center; align-items: center; }
+.img-campo { width: 100%; height: 100%; object-fit: contain; }
+.img-placeholder {
+  width: 100%; height: 100%;
+  display: flex; flex-direction: column; justify-content: center; align-items: center;
+  border: 2px dashed var(--borde);
+  border-radius: 8px;
+  color: var(--gris);
+  font-size: 13px;
+  text-align: center;
+  gap: 2px;
+}
+.img-placeholder small { font-size: 10px; }
+
+/* Texto fijo / pie de página */
+.campo.tipo-label { justify-content: center; }
+.texto-estatico {
+  font-size: 11px;
+  color: var(--gris);
+  text-align: center;
+  line-height: 1.5;
+  border-top: 1px solid var(--borde);
+  padding-top: 6px;
+}
+
+/* Campo condicional (en el editor) */
+.editor-sheet .campo.condicional { outline: 1px dashed #b38600; outline-offset: 3px; border-radius: 4px; }
+.editor-sheet .campo.condicional::before {
+  content: "⤷ condicional";
+  position: absolute;
+  top: -16px; right: 0;
+  font-size: 9px;
+  color: #b38600;
+  background: #fff8e1;
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+
 /* ---------- Editor: bloques arrastrables ---------- */
 .editor-sheet .campo { cursor: grab; user-select: none; }
 .editor-sheet .campo:active { cursor: grabbing; }
@@ -259,7 +310,7 @@ tbody tr:hover { background: #f7fafd; }
 }
 .props-panel h3 { margin: 0 0 12px; font-size: 15px; }
 .props-panel label { display: block; font-size: 13px; font-weight: 500; margin-bottom: 12px; }
-.props-panel input, .props-panel select {
+.props-panel input, .props-panel select, .props-panel textarea {
   width: 100%;
   margin-top: 4px;
   padding: 7px 9px;
@@ -268,6 +319,8 @@ tbody tr:hover { background: #f7fafd; }
   font: inherit;
   font-size: 14px;
 }
+.props-panel textarea { resize: vertical; }
+#propImagenWrap { margin-bottom: 12px; }
 .props-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
 
 /* ---------- Toast ---------- */

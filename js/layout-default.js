@@ -5,7 +5,8 @@
 
 const LAYOUT_DEFAULT = [
   // ---------- Encabezado ----------
-  { id: "titulo_hc",        label: "HISTORIA CLÍNICA",        type: "title",    x: 24,  y: 16,  w: 768, h: 36 },
+  { id: "logo",             label: "Logo / Encabezado",       type: "image",    x: 24,  y: 8,   w: 140, h: 48 },
+  { id: "titulo_hc",        label: "HISTORIA CLÍNICA",        type: "title",    x: 180, y: 12,  w: 612, h: 40 },
 
   // ---------- Datos del paciente ----------
   { id: "sec_paciente",     label: "1. DATOS DEL PACIENTE",   type: "title",    x: 24,  y: 64,  w: 768, h: 28 },
@@ -50,7 +51,15 @@ const LAYOUT_DEFAULT = [
   { id: "sec_dx",           label: "6. DIAGNÓSTICO Y PLAN",   type: "title",    x: 24,  y: 976, w: 768, h: 28 },
   { id: "diagnostico",      label: "Diagnóstico(s)",          type: "textarea", x: 24,  y: 1012, w: 768, h: 72 },
   { id: "plan",             label: "Plan de manejo / Tratamiento", type: "textarea", x: 24, y: 1092, w: 768, h: 88 },
-  { id: "remision",         label: "¿Requiere remisión?",     type: "checkbox", x: 24,  y: 1192, w: 220, h: 36 },
+  { id: "remision",         label: "¿Requiere traslado / remisión?", type: "checkbox", x: 24, y: 1192, w: 220, h: 36 },
   { id: "profesional",      label: "Profesional que atiende", type: "text",     x: 256, y: 1188, w: 320, h: 56 },
-  { id: "registro_prof",    label: "Registro profesional",    type: "text",     x: 584, y: 1188, w: 208, h: 56 }
+  { id: "registro_prof",    label: "Registro profesional",    type: "text",     x: 584, y: 1188, w: 208, h: 56 },
+
+  // Campos condicionales: solo se muestran si se marca la casilla "remision"
+  { id: "remision_destino", label: "¿A dónde se traslada / remite?", type: "text", x: 24,  y: 1256, w: 384, h: 56, visible_si: "remision" },
+  { id: "remision_recibe",  label: "¿Quién recibe al paciente?",     type: "text", x: 416, y: 1256, w: 376, h: 56, visible_si: "remision" },
+
+  // ---------- Pie de página ----------
+  { id: "pie_pagina",       label: "Pie de página", type: "label", x: 24, y: 1336, w: 768, h: 48,
+    text: "Institución AMB · Dirección · Teléfono · Correo\nDocumento generado por el sistema de historia clínica" }
 ];

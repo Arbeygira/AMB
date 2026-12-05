@@ -1,8 +1,10 @@
 // ===== Lógica principal: vistas, formulario y Supabase =====
 
 const App = (() => {
-  const FORMATO_ID = "historia_clinica";
-  let layoutActual = [];     // formato vigente para el formulario
+  const FORMATO_DEFAULT_ID = "historia_clinica";
+  let formatos = [];         // [{id, nombre, campos}]
+  let formatoEditorId = null;// formato abierto en el editor
+  let formatoFormId = null;  // formato usado por el formulario
   let historias = [];        // caché de la lista
   let historiaId = null;     // id de la historia en edición (null = nueva)
   let online = false;        // hay conexión con Supabase
@@ -33,21 +35,35 @@ const App = (() => {
       t.classList.toggle("active", t.dataset.view === nombre));
     $("#view-" + nombre).classList.add("active");
     if (nombre === "lista") cargarHistorias();
-    if (nombre === "editor") Editor.cargar(layoutActual);
+    if (nombre === "editor") abrirEditor();
+    // Re-renderiza el formulario con el formato vigente conservando lo digitado
+    if (nombre === "formulario") renderFormulario(leerFormulario());
   }
 
-  // ---------- Formato (layout) ----------
-  async function cargarFormato() {
-    // 1) intenta Supabase, 2) localStorage, 3) formato por defecto
+  // ---------- Gestión de formatos (varios diseños guardados) ----------
+  const getFormato = id => formatos.find(f => f.id === id) || formatos[0];
+
+  // Convierte formatos antiguos (arreglo plano) al nuevo esquema {nombre, campos}
+  function normalizar(id, layout) {
+    if (Array.isArray(layout)) return { id, nombre: "Formato principal", campos: layout };
+    return { id, nombre: layout.nombre || "Sin nombre", campos: layout.campos || [] };
+  }
+
+  function formatoNuevo(nombre, campos) {
+    return {
+      id: "fmt_" + Date.now().toString(36),
+      nombre,
+      campos: JSON.parse(JSON.stringify(campos || LAYOUT_DEFAULT))
+    };
+  }
+
+  async function cargarFormatos() {
+    let lista = [];
     try {
-      const { data, error } = await sb.from("formatos")
-        .select("layout").eq("id", FORMATO_ID).maybeSingle();
+      const { data, error } = await sb.from("formatos").select("id, layout");
       if (error) throw error;
       setConexion("ok", "Supabase conectado");
-      if (data && Array.isArray(data.layout) && data.layout.length) {
-        layoutActual = data.layout;
-        return;
-      }
+      lista = (data || []).map(r => normalizar(r.id, r.layout));
     } catch (e) {
       console.warn("Supabase no disponible:", e.message);
       if (/could not find the table|schema cache/i.test(e.message || "")) {
@@ -56,28 +72,100 @@ const App = (() => {
         setConexion("error", "Sin conexión — modo local");
       }
     }
-    const local = localStorage.getItem("amb_formato");
-    layoutActual = local ? JSON.parse(local) : JSON.parse(JSON.stringify(LAYOUT_DEFAULT));
+    if (!lista.length) {
+      const local = localStorage.getItem("amb_formatos");
+      lista = local ? JSON.parse(local) : [];
+    }
+    if (!lista.length) {
+      lista = [{ id: FORMATO_DEFAULT_ID, nombre: "Formato principal", campos: JSON.parse(JSON.stringify(LAYOUT_DEFAULT)) }];
+    }
+    formatos = lista;
+    formatoEditorId = formatoFormId = formatos[0].id;
+    syncSelectores();
+  }
+
+  function syncSelectores() {
+    const opciones = formatos.map(f =>
+      `<option value="${f.id}">${esc(f.nombre)}</option>`).join("");
+    const selE = $("#selFormato"), selF = $("#selFormatoForm");
+    selE.innerHTML = opciones; selF.innerHTML = opciones;
+    selE.value = formatoEditorId; selF.value = formatoFormId;
+    $("#inpNombreFormato").value = getFormato(formatoEditorId)?.nombre || "";
+  }
+
+  function abrirEditor() {
+    const f = getFormato(formatoEditorId);
+    formatoEditorId = f.id;
+    syncSelectores();
+    Editor.cargar(f.campos);
+  }
+
+  // Vuelca los cambios del editor al formato en memoria antes de cambiar o guardar
+  function commitEditor() {
+    const f = getFormato(formatoEditorId);
+    if (!f) return;
+    if ($("#view-editor").classList.contains("active")) f.campos = Editor.obtenerLayout();
+    f.nombre = $("#inpNombreFormato").value.trim() || f.nombre;
+  }
+
+  function cambiarFormatoEditor(id) {
+    commitEditor();
+    formatoEditorId = id;
+    abrirEditor();
+  }
+
+  function nuevoFormato(duplicar) {
+    commitEditor();
+    const base = duplicar ? getFormato(formatoEditorId) : null;
+    const nombre = duplicar ? base.nombre + " (copia)" : "Nuevo formato " + (formatos.length + 1);
+    const f = formatoNuevo(nombre, base ? base.campos : LAYOUT_DEFAULT);
+    formatos.push(f);
+    formatoEditorId = f.id;
+    abrirEditor();
+    toast("Formato creado: edítalo y presiona «Guardar formato»", "");
+  }
+
+  async function eliminarFormato() {
+    const f = getFormato(formatoEditorId);
+    if (!confirm(`¿Eliminar el formato "${f.nombre}"?`)) return;
+    if (online) {
+      const { error } = await sb.from("formatos").delete().eq("id", f.id);
+      if (error) { toast("Error: " + error.message, "error"); return; }
+    }
+    formatos = formatos.filter(x => x.id !== f.id);
+    if (!formatos.length) {
+      formatos = [{ id: FORMATO_DEFAULT_ID, nombre: "Formato principal", campos: JSON.parse(JSON.stringify(LAYOUT_DEFAULT)) }];
+    }
+    if (formatoFormId === f.id) formatoFormId = formatos[0].id;
+    formatoEditorId = formatos[0].id;
+    localStorage.setItem("amb_formatos", JSON.stringify(formatos));
+    abrirEditor();
+    toast("Formato eliminado", "ok");
   }
 
   async function guardarFormato() {
-    layoutActual = Editor.obtenerLayout();
-    localStorage.setItem("amb_formato", JSON.stringify(layoutActual));
+    commitEditor();
+    const f = getFormato(formatoEditorId);
+    syncSelectores();
+    localStorage.setItem("amb_formatos", JSON.stringify(formatos));
     if (!online) {
       toast("Formato guardado localmente (sin conexión a Supabase)", "ok");
       return;
     }
-    const { error } = await sb.from("formatos")
-      .upsert({ id: FORMATO_ID, layout: layoutActual, actualizado_en: new Date().toISOString() });
+    const { error } = await sb.from("formatos").upsert({
+      id: f.id,
+      layout: { nombre: f.nombre, campos: f.campos },
+      actualizado_en: new Date().toISOString()
+    });
     if (error) {
       toast("Error al guardar en Supabase: " + error.message, "error");
     } else {
-      toast("✔ Formato guardado en Supabase", "ok");
+      toast(`✔ Formato "${f.nombre}" guardado en Supabase`, "ok");
     }
   }
 
   function restablecerFormato() {
-    if (!confirm("¿Restablecer el formato original? Se perderán los cambios de diseño no guardados.")) return;
+    if (!confirm("¿Restablecer este formato al diseño original? Se perderán los cambios de diseño no guardados.")) return;
     Editor.cargar(LAYOUT_DEFAULT);
     toast("Formato restablecido (recuerda guardar)", "");
   }
@@ -85,9 +173,11 @@ const App = (() => {
   // ---------- Renderizar formulario según el formato ----------
   function renderFormulario(datos = {}) {
     const sheet = $("#hojaFormulario");
+    const campos = getFormato(formatoFormId)?.campos || [];
     sheet.innerHTML = "";
+    const divs = {};
     let maxY = 0;
-    layoutActual.forEach(campo => {
+    campos.forEach(campo => {
       const div = document.createElement("div");
       div.className = "campo tipo-" + campo.type;
       Object.assign(div.style, {
@@ -96,6 +186,7 @@ const App = (() => {
       });
       div.innerHTML = Editor.contenidoCampo(campo, false);
       sheet.appendChild(div);
+      divs[campo.id] = div;
       maxY = Math.max(maxY, campo.y + campo.h);
 
       const input = div.querySelector("[data-campo]");
@@ -105,6 +196,19 @@ const App = (() => {
       }
     });
     sheet.style.minHeight = Math.max(1056, maxY + 60) + "px";
+
+    // Campos condicionales: se muestran solo si su casilla asociada está marcada
+    function actualizarCondicionales() {
+      campos.forEach(c => {
+        if (!c.visible_si || !divs[c.id]) return;
+        const chk = sheet.querySelector(`[data-campo="${c.visible_si}"]`);
+        divs[c.id].style.display = chk && chk.checked ? "" : "none";
+      });
+    }
+    sheet.onchange = e => {
+      if (e.target.type === "checkbox") actualizarCondicionales();
+    };
+    actualizarCondicionales();
   }
 
   function leerFormulario() {
@@ -166,12 +270,17 @@ const App = (() => {
     if (error) { toast("Error: " + error.message, "error"); return; }
     historiaId = id;
     $("#formTitulo").textContent = "Historia de " + (data.paciente_nombre || "(sin nombre)");
+    // Usa el formato con el que se creó la historia, si aún existe
+    const fmt = (data.datos || {})._formato;
+    if (fmt && formatos.some(f => f.id === fmt)) formatoFormId = fmt;
+    syncSelectores();
     renderFormulario(data.datos || {});
     mostrarVista("formulario");
   }
 
   async function guardarHistoria() {
     const datos = leerFormulario();
+    datos._formato = formatoFormId; // recuerda el formato usado
     if (!datos.nombre && !datos.documento) {
       toast("Ingresa al menos el nombre o el documento del paciente", "error");
       return;
@@ -219,9 +328,21 @@ const App = (() => {
     $("#buscador").addEventListener("input", renderLista);
     $("#btnGuardarFormato").addEventListener("click", guardarFormato);
     $("#btnRestablecer").addEventListener("click", restablecerFormato);
+    // Gestión de formatos
+    $("#selFormato").addEventListener("change", e => cambiarFormatoEditor(e.target.value));
+    $("#inpNombreFormato").addEventListener("change", () => { commitEditor(); syncSelectores(); });
+    $("#btnNuevoFormato").addEventListener("click", () => nuevoFormato(false));
+    $("#btnDuplicarFormato").addEventListener("click", () => nuevoFormato(true));
+    $("#btnEliminarFormato").addEventListener("click", eliminarFormato);
+    // Cambio de formato en el formulario (conserva lo digitado donde coincida)
+    $("#selFormatoForm").addEventListener("change", e => {
+      const datos = leerFormulario();
+      formatoFormId = e.target.value;
+      renderFormulario(datos);
+    });
 
     Editor.init();
-    await cargarFormato();
+    await cargarFormatos();
     renderFormulario({});
     cargarHistorias();
   }
