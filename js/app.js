@@ -191,7 +191,8 @@ const App = (() => {
 
       const input = div.querySelector("[data-campo]");
       if (input) {
-        if (input.type === "checkbox") input.checked = !!datos[campo.id];
+        if (input.tagName === "CANVAS") initFirma(div, input, campo, datos[campo.id]);
+        else if (input.type === "checkbox") input.checked = !!datos[campo.id];
         else input.value = datos[campo.id] ?? "";
       }
     });
@@ -211,10 +212,75 @@ const App = (() => {
     actualizarCondicionales();
   }
 
+  // ---------- Firma con mouse, táctil o lápiz (Pointer Events) ----------
+  function initFirma(div, canvas, campo, valor) {
+    const box = canvas.parentElement;
+    // Tamaño real del lienzo (si la vista está oculta usa el tamaño del campo)
+    canvas.width = box.clientWidth || Math.max(60, campo.w - 2);
+    canvas.height = box.clientHeight || Math.max(40, campo.h - 24);
+    const ctx = canvas.getContext("2d");
+    ctx.lineWidth = 2;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = "#1f2a37";
+
+    canvas._dataGuardada = valor || ""; // respaldo por si se lee antes de que cargue la imagen
+    if (valor) {
+      const img = new Image();
+      img.onload = () => {
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        canvas._firmado = true;
+      };
+      img.src = valor;
+    }
+
+    let dibujando = false;
+    const pos = e => {
+      const r = canvas.getBoundingClientRect();
+      return [
+        (e.clientX - r.left) * (canvas.width / r.width),
+        (e.clientY - r.top) * (canvas.height / r.height)
+      ];
+    };
+    canvas.addEventListener("pointerdown", e => {
+      e.preventDefault();
+      canvas.setPointerCapture(e.pointerId);
+      dibujando = true;
+      const [x, y] = pos(e);
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + 0.1, y + 0.1); // permite marcar puntos
+      ctx.stroke();
+      canvas._firmado = true;
+    });
+    canvas.addEventListener("pointermove", e => {
+      if (!dibujando) return;
+      const [x, y] = pos(e);
+      ctx.lineTo(x, y);
+      ctx.stroke();
+    });
+    ["pointerup", "pointercancel"].forEach(ev =>
+      canvas.addEventListener(ev, () => { dibujando = false; }));
+
+    div.querySelector(".firma-limpiar").addEventListener("click", () => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      canvas._firmado = false;
+      canvas._dataGuardada = "";
+    });
+  }
+
   function leerFormulario() {
     const datos = {};
     document.querySelectorAll("#hojaFormulario [data-campo]").forEach(input => {
-      datos[input.dataset.campo] = input.type === "checkbox" ? input.checked : input.value;
+      if (input.tagName === "CANVAS") {
+        datos[input.dataset.campo] = input._firmado
+          ? input.toDataURL("image/png")
+          : (input._dataGuardada || "");
+      } else if (input.type === "checkbox") {
+        datos[input.dataset.campo] = input.checked;
+      } else {
+        datos[input.dataset.campo] = input.value;
+      }
     });
     return datos;
   }
@@ -260,8 +326,8 @@ const App = (() => {
   function nuevaHistoria() {
     historiaId = null;
     $("#formTitulo").textContent = "Nueva historia clínica";
-    renderFormulario({});
     mostrarVista("formulario");
+    renderFormulario({});
   }
 
   async function abrirHistoria(id) {
@@ -274,8 +340,8 @@ const App = (() => {
     const fmt = (data.datos || {})._formato;
     if (fmt && formatos.some(f => f.id === fmt)) formatoFormId = fmt;
     syncSelectores();
-    renderFormulario(data.datos || {});
     mostrarVista("formulario");
+    renderFormulario(data.datos || {});
   }
 
   async function guardarHistoria() {

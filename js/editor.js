@@ -65,6 +65,15 @@ const Editor = (() => {
           : `<div class="img-placeholder">📷 ${esc(campo.label || "Imagen")}<br><small>Selecciónala y usa «Subir imagen…»</small></div>`;
       case "label":
         return `<div class="texto-estatico">${esc(campo.text || campo.label).replace(/\n/g, "<br>")}</div>`;
+      case "firma":
+        if (soloVista) {
+          return `<label>${esc(campo.label)}</label><div class="firma-placeholder">✍ Área de firma</div>`;
+        }
+        return `<label>${esc(campo.label)}</label>` +
+          `<div class="firma-box">` +
+          `<canvas class="firma-canvas" data-campo="${campo.id}"></canvas>` +
+          `<button type="button" class="firma-limpiar" title="Borrar firma">✕</button>` +
+          `</div>`;
       case "textarea":
         return `<label>${esc(campo.label)}</label><textarea ${dis} data-campo="${campo.id}"></textarea>`;
       case "select": {

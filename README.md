@@ -16,6 +16,7 @@ Aplicación web de **historia clínica** con **editor visual del formato** (arra
   - 📷 **Imagen de encabezado**: agrega un campo tipo "Imagen / Logo", selecciónalo y usa «Subir imagen…».
   - 📄 **Pie de página**: campo tipo "Texto fijo / Pie de página" con el texto que quieras.
   - ⤷ **Campos condicionales**: cualquier campo puede mostrarse solo cuando se marca una casilla (ej.: al marcar "¿Requiere traslado?" se despliegan "¿A dónde se traslada?" y "¿Quién recibe?"). Configúralo en "Mostrar solo si está marcada la casilla".
+  - ✍ **Firmas digitales**: campo tipo "Firma" que se dibuja con el **mouse, pantalla táctil o lápiz** directamente sobre la historia; la firma se guarda con la historia y sale en la impresión. Botón ✕ para borrarla y volver a firmar.
   - 🗂 **Varios formatos**: crea, duplica, renombra y elimina formatos; cada historia recuerda el formato con que fue creada.
 - ☁️ **Supabase**: las historias y los formatos se guardan en la nube. Si no hay conexión, los formatos usan respaldo local (localStorage).
 

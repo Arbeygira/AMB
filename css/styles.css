@@ -244,6 +244,46 @@ tbody tr:hover { background: #f7fafd; }
   padding-top: 6px;
 }
 
+/* Campo de firma (mouse / táctil / lápiz) */
+.firma-box {
+  position: relative;
+  flex: 1;
+  border: 1px solid var(--borde);
+  border-radius: 6px;
+  background: #fbfcfe;
+  overflow: hidden;
+}
+.firma-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none; /* evita que el navegador haga scroll al firmar en táctil */
+  cursor: crosshair;
+}
+.firma-limpiar {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  border: 1px solid var(--borde);
+  background: #fff;
+  color: var(--gris);
+  border-radius: 6px;
+  font-size: 11px;
+  padding: 2px 7px;
+  cursor: pointer;
+}
+.firma-limpiar:hover { color: var(--rojo); border-color: #f0c4c4; }
+.firma-placeholder {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  border: 2px dashed var(--borde);
+  border-radius: 6px;
+  color: var(--gris);
+  font-size: 13px;
+}
+
 /* Campo condicional (en el editor) */
 .editor-sheet .campo.condicional { outline: 1px dashed #b38600; outline-offset: 3px; border-radius: 4px; }
 .editor-sheet .campo.condicional::before {
@@ -343,7 +383,7 @@ tbody tr:hover { background: #f7fafd; }
 
 /* ---------- Impresión ---------- */
 @media print {
-  .topbar, .form-toolbar, .toast, .props-panel { display: none !important; }
+  .topbar, .form-toolbar, .toast, .props-panel, .firma-limpiar { display: none !important; }
   .view { display: none !important; padding: 0; }
   #view-formulario { display: block !important; }
   body { background: #fff; }
