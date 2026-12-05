@@ -284,6 +284,65 @@ tbody tr:hover { background: #f7fafd; }
   font-size: 13px;
 }
 
+/* Fotos APH (subir / tomar con cámara) */
+.fotos-box {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border: 1px solid var(--borde);
+  border-radius: 6px;
+  background: #fbfcfe;
+  padding: 8px;
+  overflow: auto;
+}
+.fotos-acciones { display: flex; gap: 6px; flex-wrap: wrap; }
+.fotos-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+.foto-thumb { position: relative; width: 86px; height: 86px; }
+.foto-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1px solid var(--borde);
+  cursor: zoom-in;
+}
+.foto-borrar {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: none;
+  background: var(--rojo);
+  color: #fff;
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+}
+.foto-placeholder {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  border: 2px dashed var(--borde);
+  border-radius: 6px;
+  color: var(--gris);
+  font-size: 13px;
+}
+.lightbox {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, .85);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 200;
+  cursor: zoom-out;
+}
+.lightbox img { max-width: 92vw; max-height: 92vh; border-radius: 6px; }
+
 /* Campo condicional (en el editor) */
 .editor-sheet .campo.condicional { outline: 1px dashed #b38600; outline-offset: 3px; border-radius: 4px; }
 .editor-sheet .campo.condicional::before {
@@ -383,7 +442,7 @@ tbody tr:hover { background: #f7fafd; }
 
 /* ---------- Impresión ---------- */
 @media print {
-  .topbar, .form-toolbar, .toast, .props-panel, .firma-limpiar { display: none !important; }
+  .topbar, .form-toolbar, .toast, .props-panel, .firma-limpiar, .fotos-acciones, .foto-borrar { display: none !important; }
   .view { display: none !important; padding: 0; }
   #view-formulario { display: block !important; }
   body { background: #fff; }

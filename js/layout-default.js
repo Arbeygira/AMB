@@ -59,11 +59,16 @@ const LAYOUT_DEFAULT = [
   { id: "remision_destino", label: "¿A dónde se traslada / remite?", type: "text", x: 24,  y: 1256, w: 384, h: 56, visible_si: "remision" },
   { id: "remision_recibe",  label: "¿Quién recibe al paciente?",     type: "text", x: 416, y: 1256, w: 376, h: 56, visible_si: "remision" },
 
+  // ---------- Registro fotográfico (APH) ----------
+  { id: "sec_aph",   label: "7. REGISTRO FOTOGRÁFICO (APH)", type: "title",    x: 24, y: 1328, w: 768, h: 28 },
+  { id: "aph",       label: "¿Atención prehospitalaria (APH)?", type: "checkbox", x: 24, y: 1364, w: 300, h: 36 },
+  { id: "fotos_aph", label: "Fotos de la atención", type: "foto", x: 24, y: 1408, w: 768, h: 170, visible_si: "aph" },
+
   // ---------- Firmas (mouse / táctil / lápiz) ----------
-  { id: "firma_profesional", label: "Firma del profesional", type: "firma", x: 24,  y: 1328, w: 376, h: 108 },
-  { id: "firma_paciente",    label: "Firma del paciente",    type: "firma", x: 416, y: 1328, w: 376, h: 108 },
+  { id: "firma_profesional", label: "Firma del profesional", type: "firma", x: 24,  y: 1596, w: 376, h: 108 },
+  { id: "firma_paciente",    label: "Firma del paciente",    type: "firma", x: 416, y: 1596, w: 376, h: 108 },
 
   // ---------- Pie de página ----------
-  { id: "pie_pagina",       label: "Pie de página", type: "label", x: 24, y: 1452, w: 768, h: 48,
+  { id: "pie_pagina",       label: "Pie de página", type: "label", x: 24, y: 1720, w: 768, h: 48,
     text: "Institución AMB · Dirección · Teléfono · Correo\nDocumento generado por el sistema de historia clínica" }
 ];

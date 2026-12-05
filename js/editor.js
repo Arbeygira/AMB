@@ -74,6 +74,20 @@ const Editor = (() => {
           `<canvas class="firma-canvas" data-campo="${campo.id}"></canvas>` +
           `<button type="button" class="firma-limpiar" title="Borrar firma">✕</button>` +
           `</div>`;
+      case "foto":
+        if (soloVista) {
+          return `<label>${esc(campo.label)}</label><div class="foto-placeholder">📷 Fotos (subir / tomar con cámara)</div>`;
+        }
+        return `<label>${esc(campo.label)}</label>` +
+          `<div class="fotos-box" data-campo="${campo.id}">` +
+          `<div class="fotos-acciones">` +
+          `<button type="button" class="btn small foto-tomar">📷 Tomar foto</button>` +
+          `<button type="button" class="btn small foto-subir">🖼 Subir fotos</button>` +
+          `</div>` +
+          `<div class="fotos-grid"></div>` +
+          `<input type="file" accept="image/*" capture="environment" class="hidden inp-foto-camara" />` +
+          `<input type="file" accept="image/*" multiple class="hidden inp-foto-archivo" />` +
+          `</div>`;
       case "textarea":
         return `<label>${esc(campo.label)}</label><textarea ${dis} data-campo="${campo.id}"></textarea>`;
       case "select": {
@@ -283,5 +297,5 @@ const Editor = (() => {
     });
   }
 
-  return { init, cargar, obtenerLayout, contenidoCampo, esc };
+  return { init, cargar, obtenerLayout, contenidoCampo, esc, procesarImagen };
 })();

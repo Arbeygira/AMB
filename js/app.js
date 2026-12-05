@@ -192,6 +192,7 @@ const App = (() => {
       const input = div.querySelector("[data-campo]");
       if (input) {
         if (input.tagName === "CANVAS") initFirma(div, input, campo, datos[campo.id]);
+        else if (input.classList.contains("fotos-box")) initFotos(input, datos[campo.id]);
         else if (input.type === "checkbox") input.checked = !!datos[campo.id];
         else input.value = datos[campo.id] ?? "";
       }
@@ -269,6 +270,62 @@ const App = (() => {
     });
   }
 
+  // ---------- Fotos (subir o tomar con la cámara) para atenciones APH ----------
+  function initFotos(box, valor) {
+    box._fotos = Array.isArray(valor) ? valor.slice() : [];
+    const grid = box.querySelector(".fotos-grid");
+    const inpCamara = box.querySelector(".inp-foto-camara");
+    const inpArchivo = box.querySelector(".inp-foto-archivo");
+
+    function pintar() {
+      grid.innerHTML = box._fotos.map((f, i) =>
+        `<div class="foto-thumb">` +
+        `<img src="${f}" alt="Foto ${i + 1}" />` +
+        `<button type="button" class="foto-borrar" data-i="${i}" title="Eliminar foto">✕</button>` +
+        `</div>`).join("");
+    }
+
+    function agregarArchivos(files) {
+      [...files].forEach(file =>
+        Editor.procesarImagen(file, dataUrl => {
+          if (!dataUrl) return;
+          box._fotos.push(dataUrl);
+          pintar();
+        }));
+    }
+
+    box.querySelector(".foto-tomar").addEventListener("click", () => inpCamara.click());
+    box.querySelector(".foto-subir").addEventListener("click", () => inpArchivo.click());
+    [inpCamara, inpArchivo].forEach(inp =>
+      inp.addEventListener("change", () => {
+        agregarArchivos(inp.files);
+        inp.value = "";
+      }));
+
+    grid.addEventListener("click", e => {
+      const btn = e.target.closest(".foto-borrar");
+      if (btn) {
+        if (!confirm("¿Eliminar esta foto?")) return;
+        box._fotos.splice(parseInt(btn.dataset.i, 10), 1);
+        pintar();
+        return;
+      }
+      const img = e.target.closest("img");
+      if (img) verFoto(img.src);
+    });
+
+    pintar();
+  }
+
+  // Visor de foto a pantalla completa (clic para cerrar)
+  function verFoto(src) {
+    const o = document.createElement("div");
+    o.className = "lightbox";
+    o.innerHTML = `<img src="${src}" alt="Foto ampliada" />`;
+    o.addEventListener("click", () => o.remove());
+    document.body.appendChild(o);
+  }
+
   function leerFormulario() {
     const datos = {};
     document.querySelectorAll("#hojaFormulario [data-campo]").forEach(input => {
@@ -276,6 +333,8 @@ const App = (() => {
         datos[input.dataset.campo] = input._firmado
           ? input.toDataURL("image/png")
           : (input._dataGuardada || "");
+      } else if (input.classList.contains("fotos-box")) {
+        datos[input.dataset.campo] = input._fotos || [];
       } else if (input.type === "checkbox") {
         datos[input.dataset.campo] = input.checked;
       } else {
