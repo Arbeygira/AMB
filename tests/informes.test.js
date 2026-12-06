@@ -201,3 +201,19 @@ test("amplía texto largo y desplaza los campos posteriores sin modificar el dis
   assert.equal(b.style.top, "350px");
   assert.equal(campos[1].y, 100);
 });
+
+test("amplía el campo de anexos y desplaza los campos posteriores", () => {
+  const context = vm.createContext({ document: {}, window: {} });
+  vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "js", "editor.js"), "utf8"), context);
+  const editor = vm.runInContext("Editor", context);
+  const galeria = { scrollHeight: 450, clientHeight: 150 };
+  const a = { dataset: { campoLayout: "a" }, style: {}, querySelector: selector => selector.includes(".portada-anexos") ? galeria : null };
+  const b = { dataset: { campoLayout: "b" }, style: {}, querySelector: () => null };
+  const hoja = { children: [a, b], style: {} };
+  editor.ajustarTexto(hoja, [
+    { id: "a", type: "foto", origen: "anexo", y: 0, h: 200 },
+    { id: "b", type: "text", y: 220, h: 56 }
+  ]);
+  assert.equal(a.style.height, "500px");
+  assert.equal(b.style.top, "520px");
+});

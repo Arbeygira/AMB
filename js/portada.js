@@ -177,7 +177,7 @@ const Portada = (() => {
     });
   }
 
-  function campoPortada(campo, continuaciones, actualizar, empresa, repetidos) {
+  function campoPortada(campo, actualizar, empresa, repetidos) {
     const div = document.createElement("div");
     div.className = "campo tipo-" + (Empresa.esOrigen(campo.origen) ? "text" : campo.type);
     div.dataset.campoLayout = campo.id;
@@ -302,13 +302,18 @@ const Portada = (() => {
       const archivos = datos.anexos[campo.id] || [];
       const imagenes = archivos.flatMap(a => vistas.get(a.id) || []);
       if (imagenes.length) {
-        const img = document.createElement("img");
-        img.className = "portada-anexo";
-        img.src = imagenes[0]; img.alt = "Primera página del anexo";
-        div.appendChild(img);
-        archivos.forEach(archivo => {
-          (vistas.get(archivo.id) || []).forEach(src => continuaciones.push({ src, label: campo.label }));
+        const galeria = document.createElement("div");
+        galeria.className = "portada-anexos";
+        const alto = campo.fotoTamano ? Math.max(48, Math.min(768, campo.fotoTamano)) : Math.max(48, campo.h - 80);
+        imagenes.forEach((src, i) => {
+          const img = document.createElement("img");
+          img.className = "portada-anexo";
+          img.src = src; img.alt = campo.label + " - página " + (i + 1);
+          img.style.height = alto + "px";
+          if (campo.fotoTamano) img.style.maxWidth = alto + "px";
+          galeria.appendChild(img);
         });
+        div.appendChild(galeria);
       }
       if (editable) {
         const controles = document.createElement("div");
@@ -335,7 +340,6 @@ const Portada = (() => {
 
   function render(root, formato, actualizar, empresa) {
     cargasFirma = [];
-    const continuaciones = [];
     const configurados = camposDiseño(formato);
     const repetidos = manualesRepetidos(configurados);
     const incompatibles = new Set(configurados.filter(c => (esManual(c) || repetidos.has(c.id)) &&
@@ -355,15 +359,9 @@ const Portada = (() => {
       sheet._campos = seccion.campos;
       sheet.style.height = Math.ceil(Math.max(1056, ...seccion.campos.map(c => c.y + c.h + 24)) / 1056) * 1056 + "px";
       [...seccion.campos].sort((a, b) => a.y - b.y || a.x - b.x)
-        .forEach(campo => sheet.appendChild(campoPortada(campo, continuaciones, actualizar, empresa, repetidos)));
+        .forEach(campo => sheet.appendChild(campoPortada(campo, actualizar, empresa, repetidos)));
       root.appendChild(sheet);
       Editor.ajustarTexto(sheet, seccion.campos);
-    });
-    continuaciones.forEach((pagina, i) => {
-      const hoja = document.createElement("section");
-      hoja.id = "informe_anexo_" + i; hoja.className = "sheet informe-hoja portada-pagina-anexo";
-      const img = document.createElement("img"); img.src = pagina.src; img.alt = pagina.label;
-      hoja.appendChild(img); root.appendChild(hoja);
     });
   }
   async function esperarFirma() {

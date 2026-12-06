@@ -42,9 +42,8 @@ body {
 .portada-controles { display: flex; flex-wrap: wrap; gap: 4px; max-height: 50px; overflow: auto; font-size: 11px; }
 .portada-controles input[type="file"] { flex: 0 1 auto; width: auto; padding: 0; font-size: 11px; }
 .portada-controles button { font-size: 11px; }
-.portada-anexo { width: 100%; flex: 1; min-height: 0; object-fit: contain; }
-.portada-pagina-anexo { height: 1056px; display: flex; padding: 24px; align-items: center; justify-content: center; }
-.portada-pagina-anexo img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.portada-anexos { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; overflow: auto; }
+.portada-anexo { width: 100%; flex: 0 0 auto; object-fit: contain; }
 .muted { color: var(--gris); font-size: 13px; line-height: 1.5; }
 .t-right { text-align: right; }
 
@@ -290,9 +289,11 @@ tbody tr:hover { background: #f7fafd; }
 }
 .editor-sheet {
   background-image:
+    linear-gradient(to right, transparent 23px, #86a6ce 23px, #86a6ce 24px, transparent 24px, transparent 792px, #86a6ce 792px, #86a6ce 793px, transparent 793px),
+    repeating-linear-gradient(to bottom, transparent 0, transparent 23px, #86a6ce 23px, #86a6ce 24px, transparent 24px, transparent 1032px, #86a6ce 1032px, #86a6ce 1033px, transparent 1033px, transparent 1054px, #34649d 1054px, #34649d 1056px),
     linear-gradient(to right, #f2f5fa 1px, transparent 1px),
     linear-gradient(to bottom, #f2f5fa 1px, transparent 1px);
-  background-size: 16px 16px;
+  background-size: 816px 1056px, 816px 1056px, 16px 16px, 16px 16px;
 }
 
 /* ---------- Bloques de campo ---------- */

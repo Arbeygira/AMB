@@ -11,6 +11,7 @@ Aplicación web de **historia clínica** con **editor visual del formato** (arra
 - 🎨 **Editor de formato**: 
   - Arrastra cualquier campo con el mouse para cambiar su posición.
   - Redimensiona con el borde derecho (ancho) e inferior (alto).
+  - Las guías muestran hojas tamaño carta (816 × 1056 px) y un margen recomendado de 24 px. Los saltos son aproximados: el PDF puede ajustarlos para evitar cortar texto y el contenido largo puede desplazar campos.
   - Agrega campos nuevos (texto, texto largo, fecha, número, lista, casilla, títulos, **imagen/logo**, **texto fijo/pie de página**).
   - Edita etiqueta, tipo y opciones desde el panel de propiedades.
   - 📷 **Imagen de encabezado**: agrega un campo tipo "Imagen / Logo", selecciónalo y usa «Subir imagen…».
@@ -29,7 +30,7 @@ Aplicación web de **historia clínica** con **editor visual del formato** (arra
   - Los campos de texto largo crecen según su contenido y desplazan los campos situados debajo. Otros datos que no caben siguen bloqueando la exportación.
   - Para las fotos, selecciona el campo de tipo «Fotos» en el editor y define el tamaño de cada foto; vacío conserva el tamaño automático. En historias se configura en el formato clínico y en informes, en el diseño del informe. Los logos se redimensionan con las dimensiones del campo de imagen.
   - La portada se completa desde la visualización con evento, período, presentación y firma del representante dibujada o subida. Puedes agregar campos editables personalizados.
-  - En «Editar diseño → Sección → Portada» ubica los campos y agrega varios datos de tipo «Anexo de documentación». Cada campo permite subir PDF o imágenes; la primera página aparece en el campo y todos los anexos también aparecen completos en páginas adicionales legibles antes de las atenciones. Se admiten hasta 6 MB de anexos en total, 30 páginas por PDF y 50 páginas de anexos por informe.
+  - En «Editar diseño → Sección → Portada» ubica los campos y agrega varios datos de tipo «Anexo de documentación». Cada campo permite subir PDF o imágenes; todas sus páginas aparecen una sola vez dentro del campo, que crece si es necesario. Ajusta el tamaño del campo o «Tamaño de cada foto» para cambiar su visualización. Se admiten hasta 6 MB de anexos en total, 30 páginas por PDF y 50 páginas de anexos por informe.
   - El administrador y los usuarios con rol **Dueño** guardan, abren y eliminan informes compartidos; las historias no se modifican. Al abrir un informe se vuelven a consultar las atenciones actuales de su rango, por lo que su contenido puede cambiar si las historias cambian. El rol Dueño no administra usuarios ni edita diseños o historias.
   - Si cambia el diseño y algún dato ya diligenciado deja de tener un campo, se muestra en una sección de recuperación y se incluye al guardar o exportar, sin borrarlo. Restaura los campos en el diseño si quieres volver a ubicarlos en su posición original.
 - 🔐 **Inicio de sesión y roles** (Supabase Auth):

@@ -23,7 +23,7 @@ const Editor = (() => {
 
   function ajustarAltoHoja(sheet) {
     const maxY = layout.reduce((m, c) => Math.max(m, c.y + c.h), 0);
-    sheet.style.minHeight = Math.max(1056, maxY + 60) + "px";
+    sheet.style.minHeight = Math.ceil(Math.max(1056, maxY + 24) / 1056) * 1056 + "px";
   }
 
   function crearBloque(campo) {
@@ -143,6 +143,7 @@ const Editor = (() => {
       c.h = snap(Math.max(28, drag.origH + dy));
       drag.div.style.height = c.h + "px";
     }
+    ajustarAltoHoja(hoja());
     sincronizarProps(c);
   }
 
@@ -150,6 +151,7 @@ const Editor = (() => {
     if (drag) {
       drag.div.classList.remove("arrastrando");
       ajustarAltoHoja(hoja());
+      window.dispatchEvent(new Event("resize"));
     }
     drag = null;
     document.removeEventListener("mousemove", moverDrag);
@@ -306,7 +308,7 @@ const Editor = (() => {
       div.style.top = (campo.y + desplazamiento) + "px";
       div.style.height = campo.h + "px";
       const texto = campo.type === "textarea" ? div.querySelector("textarea, .informe-valor:not(.informe-fotos)") :
-        campo.type === "foto" ? div.querySelector(".fotos-box, .informe-fotos") : null;
+        campo.type === "foto" || campo.origen === "anexo" ? div.querySelector(".fotos-box, .informe-fotos, .portada-anexos") : null;
       const extra = texto ? Math.max(0, texto.scrollHeight - texto.clientHeight) : 0;
       div.style.height = (campo.h + extra) + "px";
       anteriores.push({ fin: campo.y + campo.h, desplazamiento, extra });

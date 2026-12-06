@@ -93,15 +93,39 @@ test("restaura todas las páginas PDF y recupera anexos sin posición en el dise
   ] };
   const root = new Elemento("root");
   portada.render(root, formato, () => {});
-  assert.equal(root.children.length, 4);
+  assert.equal(root.children.length, 1);
+  const imagenes = root.children[0].children[0].children[1].children;
+  assert.equal(imagenes.length, 3);
+  assert.deepEqual(imagenes.map(img => img.alt), ["Documentos - página 1", "Documentos - página 2", "Documentos - página 3"]);
   assert.equal(opciones().isEvalSupported, false);
   portada.validar({ portada: [] });
   const recuperado = new Elemento("root");
   portada.render(recuperado, { portada: [] }, () => {});
-  assert.equal(recuperado.children.length, 5);
+  assert.equal(recuperado.children.length, 2);
+  assert.equal(recuperado.children[1].children[1].children[1].children.length, 3);
   portada.validar(formato);
   portada.limpiar();
   assert.deepEqual(Object.keys(portada.obtener().anexos), []);
+});
+
+test("muestra cada imagen una sola vez dentro de su campo y conserva su tamaño al reabrir", async () => {
+  const { portada, Elemento } = entorno();
+  const archivos = ["uno", "dos"].map(id => ({
+    id, nombre: id + ".png", tipo: "image/png", data: "data:image/png;base64,cGFnZQ=="
+  }));
+  const campo = { id: "fotos", type: "foto", origen: "anexo", label: "Fotos", x: 0, y: 0, w: 400, h: 300, fotoTamano: 160 };
+  await portada.cargar({ anexos: { fotos: archivos } });
+  const datos = portada.obtener();
+  portada.limpiar();
+  await portada.cargar(datos);
+  const root = new Elemento("root");
+  portada.render(root, { portada: [campo] }, () => {});
+  assert.equal(root.children.length, 1);
+  const imagenes = root.children[0].children[0].children[1].children;
+  assert.equal(imagenes.length, 2);
+  assert.equal(imagenes[0].style.height, "160px");
+  assert.equal(imagenes[0].style.maxWidth, "160px");
+  assert.equal(portada.obtener().anexos.fotos.length, 2);
 });
 
 test("las secciones adicionales por informe conservan y validan sus campos propios", () => {
