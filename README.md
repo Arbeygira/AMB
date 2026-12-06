@@ -35,7 +35,8 @@ Aplicación web de **historia clínica** con **editor visual del formato** (arra
   - Rol **pendiente**: sin acceso (cualquier cuenta creada por fuera de la app queda bloqueada hasta que el admin la apruebe).
   - La seguridad se aplica también en la base de datos (políticas RLS): sin sesión aprobada no hay acceso a historias ni formatos.
 - 🏢 **Configuración de la empresa** (pestaña Administración, solo admin): nombre de la aplicación y logo propios, que aparecen en la barra superior, la pantalla de login y como favicon.
-- 📱 **Responsive**: en pantallas pequeñas la hoja se escala automáticamente y la interfaz se adapta.
+- **Mi perfil**: cada usuario autorizado puede cambiar su nombre y contraseña desde el botón de perfil. Para cambiar la contraseña se solicita la actual; el correo y el rol permanecen bajo control del administrador. Supabase puede requerir autenticación reciente según su configuración.
+- 📱 **Responsive**: en pantallas pequeñas el menú se despliega, el perfil muestra una inicial y la hoja se escala automáticamente. El estado de conexión y los derechos de autor aparecen en el pie de página.
 
 ## Configuración inicial (una sola vez)
 
@@ -50,6 +51,7 @@ Aplicación web de **historia clínica** con **editor visual del formato** (arra
 7. Ejecuta [`sql/actualizacion-04.sql`](sql/actualizacion-04.sql) para habilitar informes y sus diseños. No requiere redesplegar la función. El administrador tiene acceso; para otros usuarios marca **Consultar informes** en su rol y, si corresponde, **Editar diseños de informes** (requiere consultar). Los permisos de edición/eliminación de historias no cambian.
 8. Ejecuta [`sql/actualizacion-05.sql`](sql/actualizacion-05.sql) para crear el rol Dueño y guardar informes completos. Si ya existe un rol con id `dueno`, la migración se detiene sin cambiarlo: revisa ese rol antes de continuar. El administrador asigna el nuevo rol desde Administración. Los informes guardados solo son accesibles al administrador y al Dueño.
 9. Ejecuta [`sql/actualizacion-06.sql`](sql/actualizacion-06.sql) para impedir que se elimine un diseño usado por informes guardados.
+10. Ejecuta [`sql/actualizacion-07.sql`](sql/actualizacion-07.sql) para permitir que cada usuario autorizado actualice únicamente su propio nombre. Sin esta migración, cambiar el nombre mostrará un error; el rol y el correo no son editables desde el perfil.
 
 ### Función de administración de usuarios (obligatoria para crear/eliminar cuentas)
 
@@ -96,7 +98,7 @@ Cuando quieras pasar a Hostinger, sube la página, los estilos, scripts y favico
 
 ## Validación
 
-Con Node.js, ejecuta `node --test tests/informes.test.js tests/portada.test.js` para comprobar filtros, paginación, resumen/fotos, datos de portada, anexos, errores y cancelación sin conectarse a Supabase.
+Con Node.js, ejecuta `node --test tests/informes.test.js tests/portada.test.js tests/perfil.test.js` para comprobar informes, portada y edición del perfil sin conectarse a Supabase.
 
 ## Seguridad
 

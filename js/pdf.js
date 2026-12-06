@@ -18,7 +18,7 @@ const Pdf = (() => {
           Object.assign(clone.style, { transform: "none", margin: "0", boxShadow: "none", width: "816px" });
           clone.closest(".view").style.display = "block";
           clone.parentElement.style.overflow = "visible";
-          doc.querySelectorAll(".topbar,.login-overlay,.lightbox,dialog").forEach(el => el.remove());
+          doc.querySelectorAll(".topbar,.site-footer,.login-overlay,.lightbox,dialog").forEach(el => el.remove());
           clone.querySelectorAll(".firma-limpiar,.fotos-acciones,.foto-borrar,.portada-controles").forEach(el => el.remove());
           clone.querySelectorAll("input:not([type=checkbox]),textarea,select").forEach(el => {
             const text = doc.createElement("div");

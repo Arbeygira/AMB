@@ -7,7 +7,7 @@
   <link rel="icon" id="favicon" href="favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=10" />
+  <link rel="stylesheet" href="css/styles.css?v=11" />
 </head>
 <body>
   <header class="topbar">
@@ -16,19 +16,19 @@
       <span class="brand-logo" id="brandBadge">AMB</span>
       <span class="brand-title" id="brandTitle">Historia Clínica</span>
     </div>
-    <nav class="tabs">
+    <button class="menu-toggle" id="btnMenu" type="button" aria-controls="menuPrincipal" aria-expanded="false" aria-label="Abrir menú de navegación">☰</button>
+    <nav class="tabs" id="menuPrincipal" aria-label="Navegación principal">
       <button class="tab active" data-view="lista">📋 Historias</button>
       <button class="tab hidden" data-view="formulario" id="tabNueva">📝 Nueva Historia</button>
       <button class="tab hidden" data-view="informes" id="tabInformes">Informes</button>
       <button class="tab hidden" data-view="editor" id="tabEditor">🎨 Editor de Formato</button>
       <button class="tab hidden" data-view="admin" id="tabAdmin">⚙️ Administración</button>
     </nav>
-    <div class="conn-status" id="connStatus" title="Estado de conexión con Supabase">
-      <span class="dot"></span><span class="conn-text">Conectando…</span>
-    </div>
     <div class="user-chip hidden" id="userChip">
-      <span id="userNombre"></span>
-      <button class="btn small" id="btnSalir">Salir</button>
+      <button class="user-profile" id="btnPerfil" type="button" aria-label="Abrir mi perfil">
+        <span class="user-inicial" id="userInicial" aria-hidden="true"></span>
+        <span class="user-nombre" id="userNombre"></span>
+      </button>
     </div>
   </header>
 
@@ -271,6 +271,13 @@
     </div>
   </main>
 
+  <footer class="site-footer">
+    <div class="conn-status" id="connStatus" title="Estado de conexión con Supabase" role="status">
+      <span class="dot"></span><span class="conn-text">Conectando…</span>
+    </div>
+    <small>© <span id="copyrightAno"></span> <span id="copyrightEmpresa">AMB · Historia Clínica</span>. Todos los derechos reservados.</small>
+  </footer>
+
   <!-- ============ PANTALLA DE INICIO DE SESIÓN ============ -->
   <div id="loginOverlay" class="login-overlay hidden">
     <div class="login-card">
@@ -290,6 +297,34 @@
   </div>
 
   <div id="toast" class="toast hidden"></div>
+  <dialog id="dialogPerfil" aria-labelledby="perfilTitulo">
+    <div class="perfil-head">
+      <h2 id="perfilTitulo">Mi perfil</h2>
+      <button class="btn small" id="cerrarPerfil" type="button" aria-label="Cerrar perfil">✕</button>
+    </div>
+    <p class="muted" id="perfilCorreo"></p>
+    <p id="perfilMensaje" class="perfil-mensaje hidden" role="status" aria-live="polite"></p>
+    <form id="formNombrePerfil" class="perfil-form">
+      <label>Nombre
+        <input id="perfilNombre" type="text" required maxlength="100" autocomplete="name" />
+      </label>
+      <button class="btn primary" id="guardarNombrePerfil" type="submit">Guardar nombre</button>
+    </form>
+    <form id="formClavePerfil" class="perfil-form">
+      <h3>Cambiar contraseña</h3>
+      <label>Contraseña actual
+        <input id="perfilClaveActual" type="password" required autocomplete="current-password" />
+      </label>
+      <label>Nueva contraseña
+        <input id="perfilClaveNueva" type="password" required minlength="6" autocomplete="new-password" />
+      </label>
+      <label>Confirmar nueva contraseña
+        <input id="perfilClaveConfirmar" type="password" required minlength="6" autocomplete="new-password" />
+      </label>
+      <button class="btn primary" id="guardarClavePerfil" type="submit">Cambiar contraseña</button>
+    </form>
+    <button class="btn danger" id="btnSalir" type="button">Cerrar sesión</button>
+  </dialog>
   <dialog id="visorPdf">
     <div class="toolbar-actions">
       <a class="btn" id="descargarPdf" download="historia-clinica.pdf">Descargar PDF</a>
@@ -302,12 +337,12 @@
   <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
-  <script src="js/config.js?v=10"></script>
-  <script src="js/layout-default.js?v=10"></script>
-  <script src="js/editor.js?v=10"></script>
-  <script src="js/pdf.js?v=10"></script>
-  <script src="js/portada.js?v=10"></script>
-  <script src="js/informes.js?v=10"></script>
-  <script src="js/app.js?v=10"></script>
+  <script src="js/config.js?v=11"></script>
+  <script src="js/layout-default.js?v=11"></script>
+  <script src="js/editor.js?v=11"></script>
+  <script src="js/pdf.js?v=11"></script>
+  <script src="js/portada.js?v=11"></script>
+  <script src="js/informes.js?v=11"></script>
+  <script src="js/app.js?v=11"></script>
 </body>
 </html>

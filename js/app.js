@@ -24,6 +24,7 @@ const App = (() => {
   };
   let appIniciada = false;   // ya se cargaron datos tras iniciar sesión
   let config = { nombre: "AMB · Historia Clínica", logo: "" };
+  let versionPerfil = 0;
 
   // ---------- Utilidades ----------
   const $ = sel => document.querySelector(sel);
@@ -55,6 +56,12 @@ const App = (() => {
   }
 
   // ---------- Navegación entre vistas ----------
+  function cerrarMenu() {
+    $("#menuPrincipal").classList.remove("menu-abierto");
+    $("#btnMenu").setAttribute("aria-expanded", "false");
+    $("#btnMenu").setAttribute("aria-label", "Abrir menú de navegación");
+  }
+
   function mostrarVista(nombre) {
     if (!exigir(nombre === "editor" ? puede(permisoEditor()) :
       nombre === "informes" ? puede("informes_ver") :
@@ -97,6 +104,14 @@ const App = (() => {
   function manejarSesion(sesion) {
     usuario = sesion && sesion.user ? sesion.user : null;
     if (!usuario) {
+      cerrarMenu();
+      versionPerfil++;
+      $("#formClavePerfil").reset();
+      if ($("#dialogPerfil").open) $("#dialogPerfil").close();
+      $("#userNombre").textContent = "";
+      $("#userInicial").textContent = "";
+      $("#perfilNombre").value = "";
+      $("#perfilCorreo").textContent = "";
       perfil = null;
       appIniciada = false;
       historias = [];
@@ -158,8 +173,7 @@ const App = (() => {
       return false;
     }
     roles = lista;
-    $("#userNombre").textContent =
-      (perfil.nombre || usuario.email) + (perfil.rol === "admin" ? " · admin" : "");
+    actualizarNombreVisible();
     $("#userChip").classList.remove("hidden");
     aplicarRol();
     return true;
@@ -217,6 +231,122 @@ const App = (() => {
     if (error) toast("No se pudo cerrar la sesión: " + error.message, "error");
   }
 
+  function actualizarNombreVisible() {
+    const nombre = (perfil.nombre || usuario.email || "").trim();
+    $("#userNombre").textContent = nombre;
+    $("#userInicial").textContent = (Array.from(nombre)[0] || "?").toLocaleUpperCase();
+  }
+
+  function mensajePerfil(mensaje, error = false) {
+    const el = $("#perfilMensaje");
+    el.textContent = mensaje;
+    el.className = "perfil-mensaje" + (error ? " error" : "");
+  }
+
+  function abrirPerfil() {
+    if (!usuario || !perfil || $("#dialogPerfil").open) return;
+    cerrarMenu();
+    versionPerfil++;
+    $("#perfilNombre").value = perfil.nombre || "";
+    $("#perfilCorreo").textContent = usuario.email || "";
+    $("#perfilMensaje").className = "perfil-mensaje hidden";
+    $("#formClavePerfil").reset();
+    $("#dialogPerfil").showModal();
+  }
+
+  async function guardarNombrePropio(evento) {
+    evento.preventDefault();
+    if (!usuario || !perfil) return;
+    const nombre = $("#perfilNombre").value.trim();
+    if (!nombre || Array.from(nombre).length > 100) {
+      mensajePerfil("El nombre debe tener entre 1 y 100 caracteres.", true);
+      return;
+    }
+    const solicitante = usuario.id;
+    const version = versionPerfil;
+    const boton = $("#guardarNombrePerfil");
+    boton.disabled = true;
+    try {
+      const { data, error } = await sb.rpc("actualizar_nombre_propio", { nuevo_nombre: nombre });
+      if (error) throw error;
+      if (typeof data !== "string" || !data.trim()) throw new Error("Respuesta de perfil inválida.");
+      if (usuario?.id !== solicitante || !perfil) return;
+      perfil.nombre = data;
+      actualizarNombreVisible();
+      if (version === versionPerfil && $("#dialogPerfil").open) {
+        $("#perfilNombre").value = data;
+        mensajePerfil("Nombre actualizado.");
+      } else {
+        toast("Nombre actualizado.");
+      }
+    } catch (error) {
+      if (usuario?.id !== solicitante) return;
+      const texto = "No se pudo actualizar el nombre: " + (error.message || String(error));
+      if (version === versionPerfil && $("#dialogPerfil").open) mensajePerfil(texto, true);
+      else toast(texto, "error");
+    } finally {
+      boton.disabled = false;
+    }
+  }
+
+  async function guardarClavePropia(evento) {
+    evento.preventDefault();
+    if (!usuario || !perfil) return;
+    const actual = $("#perfilClaveActual").value;
+    const nueva = $("#perfilClaveNueva").value;
+    if (!actual || nueva.length < 6) {
+      mensajePerfil("Ingresa la contraseña actual y una nueva de al menos 6 caracteres.", true);
+      return;
+    }
+    if (nueva !== $("#perfilClaveConfirmar").value) {
+      mensajePerfil("Las contraseñas nuevas no coinciden.", true);
+      return;
+    }
+    const solicitante = usuario.id;
+    const email = usuario.email;
+    const version = versionPerfil;
+    if (!email) { mensajePerfil("La cuenta no tiene un correo para verificar la contraseña.", true); return; }
+    const boton = $("#guardarClavePerfil");
+    boton.disabled = true;
+    let verificador;
+    let autenticado = false;
+    let resultado = "";
+    let esError = false;
+    try {
+      verificador = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+        auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false,
+          storageKey: "amb-verificacion-" + crypto.randomUUID() }
+      });
+      const { data, error } = await verificador.auth.signInWithPassword({ email, password: actual });
+      if (error) throw error;
+      autenticado = true;
+      if (data.user?.id !== solicitante) throw new Error("No se pudo verificar la identidad de la cuenta.");
+      if (usuario?.id !== solicitante || version !== versionPerfil || !$("#dialogPerfil").open) return;
+      const { error: errorCambio } = await sb.auth.updateUser({ password: nueva });
+      if (errorCambio) throw errorCambio;
+      resultado = "Contraseña actualizada.";
+      if (usuario?.id === solicitante && version === versionPerfil) $("#formClavePerfil").reset();
+    } catch (error) {
+      resultado = "No se pudo cambiar la contraseña: " + traducirErrorAuth(error.message || String(error));
+      esError = true;
+    } finally {
+      if (autenticado) {
+        try {
+          const { error } = await verificador.auth.signOut({ scope: "local" });
+          if (error) throw error;
+        } catch (error) {
+          resultado += " No se pudo cerrar la sesión de verificación: " + (error.message || String(error));
+          esError = true;
+        }
+      }
+      boton.disabled = false;
+      if (resultado && usuario?.id === solicitante) {
+        if (version === versionPerfil && $("#dialogPerfil").open) mensajePerfil(resultado.trim(), esError);
+        else toast(resultado.trim(), esError ? "error" : "");
+      }
+    }
+  }
+
   // ---------- Configuración de la empresa ----------
   async function cargarConfig() {
     try {
@@ -229,6 +359,7 @@ const App = (() => {
   function aplicarConfig() {
     document.title = config.nombre;
     $("#brandTitle").textContent = config.nombre;
+    $("#copyrightEmpresa").textContent = config.nombre;
     $("#loginNombre").textContent = config.nombre;
     const hayLogo = !!config.logo;
     $("#brandLogo").classList.toggle("hidden", !hayLogo);
@@ -1113,8 +1244,21 @@ const App = (() => {
 
   // ---------- Inicio ----------
   async function init() {
+    $("#copyrightAno").textContent = new Date().getFullYear();
+    $("#btnMenu").addEventListener("click", () => {
+      const abierto = $("#menuPrincipal").classList.toggle("menu-abierto");
+      $("#btnMenu").setAttribute("aria-expanded", String(abierto));
+      $("#btnMenu").setAttribute("aria-label", abierto ? "Cerrar menú de navegación" : "Abrir menú de navegación");
+    });
+    document.addEventListener("keydown", e => {
+      if (e.key === "Escape" && $("#menuPrincipal").classList.contains("menu-abierto") && !$("#dialogPerfil").open) {
+        cerrarMenu();
+        $("#btnMenu").focus();
+      }
+    });
     document.querySelectorAll(".tab").forEach(t =>
       t.addEventListener("click", () => {
+        cerrarMenu();
         if (t.dataset.view === "formulario") { nuevaHistoria(); return; }
         if (t.dataset.view === "editor" && modoInforme) {
           modoInforme = false;
@@ -1158,6 +1302,14 @@ const App = (() => {
     $("#btnLogin").addEventListener("click", enviarLogin);
     $("#loginPass").addEventListener("keydown", e => { if (e.key === "Enter") enviarLogin(); });
     $("#btnSalir").addEventListener("click", salir);
+    $("#btnPerfil").addEventListener("click", abrirPerfil);
+    $("#cerrarPerfil").addEventListener("click", () => $("#dialogPerfil").close());
+    $("#dialogPerfil").addEventListener("close", () => {
+      versionPerfil++;
+      $("#formClavePerfil").reset();
+    });
+    $("#formNombrePerfil").addEventListener("submit", guardarNombrePropio);
+    $("#formClavePerfil").addEventListener("submit", guardarClavePropia);
     // Administración
     $("#btnCrearUsuario").addEventListener("click", crearUsuario);
     $("#formRol").addEventListener("submit", guardarRol);
@@ -1181,7 +1333,10 @@ const App = (() => {
       $("#cfgLogoPreview").classList.add("hidden");
       $("#btnCfgLogoQuitar").classList.add("hidden");
     });
-    window.addEventListener("resize", ajustarEscala);
+    window.addEventListener("resize", () => {
+      if (window.innerWidth > 700) cerrarMenu();
+      ajustarEscala();
+    });
 
     Editor.init();
     Informes.init();
