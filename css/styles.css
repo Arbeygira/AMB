@@ -423,6 +423,7 @@ tbody tr:hover { background: #f7fafd; }
 .fotos-acciones { display: flex; gap: 6px; flex-wrap: wrap; }
 .fotos-grid { display: flex; flex-wrap: wrap; gap: 8px; }
 .foto-thumb { position: relative; width: var(--foto-tamano, 86px); height: var(--foto-tamano, 86px); }
+.fotos-personal-auto .foto-thumb { width: 100%; height: var(--foto-alto); }
 .foto-thumb img {
   width: 100%;
   height: 100%;

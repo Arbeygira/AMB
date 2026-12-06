@@ -182,6 +182,10 @@ const Personal = (() => {
   function fotos(box, campo, persona, ajustar, actualizar) {
     const grid = box.querySelector(".fotos-grid");
     if (campo.fotoTamano) box.style.setProperty("--foto-tamano", Math.max(48, Math.min(768, campo.fotoTamano)) + "px");
+    else {
+      box.classList.add("fotos-personal-auto");
+      box.style.setProperty("--foto-alto", Math.max(48, campo.h - 80) + "px");
+    }
     function pintar() {
       grid.replaceChildren();
       (persona.campos[campo.id] || []).forEach((src, i) => {

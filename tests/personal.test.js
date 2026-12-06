@@ -102,6 +102,52 @@ test("crea una hoja inicial por plantilla sin recrear las eliminadas", () => {
   assert.equal(personal.obtener()[0].campos.nombre, "Ana");
 });
 
+test("adapta las fotos de personal al campo y respeta el tamaño configurado", () => {
+  class Elemento {
+    constructor(tipo) {
+      this.tipo = tipo; this.children = []; this.dataset = {};
+      this.style = { setProperty: (nombre, valor) => { this.style[nombre] = valor; } };
+      this.clases = new Set();
+      this.classList = { add: nombre => this.clases.add(nombre) };
+    }
+    appendChild(el) { this.children.push(el); }
+    replaceChildren() { this.children = []; }
+    addEventListener() {}
+    set innerHTML(valor) {
+      const box = new Elemento("box");
+      box.partes = Object.fromEntries([".fotos-grid", ".inp-foto-camara", ".inp-foto-archivo",
+        ".foto-tomar", ".foto-subir", ".fotos-acciones"].map(id => [id, new Elemento(id)]));
+      this.box = box;
+    }
+    querySelector(selector) {
+      if (selector === "[data-campo]") return this.box;
+      return this.partes?.[selector] || null;
+    }
+  }
+  const context = vm.createContext({
+    document: { createElement: tipo => new Elemento(tipo) }, window: { dispatchEvent() {} },
+    Event: class {}, Empresa: { esOrigen: () => false },
+    Editor: { contenidoCampo: () => "", ajustarTexto() {} }
+  });
+  vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "js", "personal.js"), "utf8"), context);
+  const personal = vm.runInContext("Personal", context);
+  personal.configurar(true, () => {});
+  const campos = [
+    { id: "automatico", type: "foto", label: "Certificado", x: 0, y: 0, w: 370, h: 300 },
+    { id: "fijo", type: "foto", label: "Diploma", x: 400, y: 0, w: 370, h: 300, fotoTamano: 100 }
+  ];
+  personal.cargar([{ id: "1", seccion: "equipo", campos: { automatico: [png, png], fijo: [png] } }]);
+  const root = new Elemento("root");
+  personal.render(root, { secciones: [{ id: "equipo", tipo: "personal", campos }] }, {}, () => {});
+  const [automatico, fijo] = root.children[0].children.map(c => c.box);
+  assert.equal(automatico.clases.has("fotos-personal-auto"), true);
+  assert.equal(automatico.style["--foto-alto"], "220px");
+  assert.equal(automatico.partes[".fotos-grid"].children.length, 2);
+  assert.equal(fijo.clases.has("fotos-personal-auto"), false);
+  assert.equal(fijo.style["--foto-tamano"], "100px");
+  assert.equal(personal.obtener()[0].campos.automatico.length, 2);
+});
+
 test("copia una sección clínica como plantilla manual sin alterar la original", () => {
   const campos = [
     { id: "nombre", type: "text", origen: "nombre", label: "Nombre", x: 0, y: 0, w: 200, h: 56 },
