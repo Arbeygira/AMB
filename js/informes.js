@@ -52,6 +52,10 @@ const Informes = (() => {
     $("estadoInformes").textContent = "";
     $("btnPdfInforme").disabled = true;
     if (typeof Portada !== "undefined") Portada.limpiar();
+    if (typeof Personal !== "undefined") {
+      Personal.limpiar();
+      $("gestionPersonal").classList.add("hidden");
+    }
   }
   function fecha(valor) {
     return /^\d{4}-\d{2}-\d{2}$/.test(valor || "") ? valor.split("-").reverse().join("/") : valor || "";
@@ -119,8 +123,19 @@ const Informes = (() => {
     const root = $("resultadoInformes");
     root.replaceChildren();
     const formato = seleccionado();
-    if (!contexto || !formato) return;
+    if (!contexto || !formato) {
+      if (typeof Personal !== "undefined") $("gestionPersonal").classList.add("hidden");
+      return;
+    }
     if (typeof Portada !== "undefined") Portada.render(root, formato, render, Empresa.valores(contexto.empresa, contexto.detalles));
+    let errorPersonal = "";
+    if (typeof Personal !== "undefined") {
+      Personal.controles(formato, true, render);
+      try {
+        Personal.validar(formato);
+        Personal.render(root, formato, Empresa.valores(contexto.empresa, contexto.detalles), render);
+      } catch (error) { errorPersonal = error.message; }
+    }
     registros.forEach(historia => {
       const datos = datosInforme(historia);
       const secciones = [{ id: "principal", campos: formato.campos },
@@ -141,6 +156,7 @@ const Informes = (() => {
     });
     $("btnPdfInforme").disabled = !root.children.length;
     $("estadoInformes").textContent = `${registros.length} atención(es) entre ${fecha(contexto.desde)} y ${fecha(contexto.hasta)}.`;
+    if (errorPersonal) $("estadoInformes").textContent += " " + errorPersonal;
     window.dispatchEvent(new Event("resize"));
     if ([...root.querySelectorAll(".informe-valor:not(.informe-fotos)")].some(el => el.scrollHeight > el.clientHeight + 1))
       $("estadoInformes").textContent += " Hay texto que no cabe: amplía los campos en el diseño antes de exportar PDF.";
@@ -153,6 +169,7 @@ const Informes = (() => {
     contexto = null;
     $("resultadoInformes").replaceChildren();
     $("btnPdfInforme").disabled = true;
+    if (typeof Personal !== "undefined") $("gestionPersonal").classList.add("hidden");
     $("estadoInformes").textContent = "Consultando atenciones…";
     const lista = [];
     // PostgREST limita las respuestas: paginamos para no truncar el informe.

@@ -198,6 +198,7 @@ const App = (() => {
     $("#btnDisenarInforme").classList.toggle("hidden", !puede("informes_editar"));
     $("#gestionInformes").classList.toggle("hidden", !puedeCompletarInforme());
     Portada.configurar(puedeCompletarInforme(), toast);
+    Personal.configurar(puedeCompletarInforme(), toast);
     $("#tabAdmin").classList.toggle("hidden", !esAdmin() && !puede("empresa_editar"));
     $("#tabNueva").classList.toggle("hidden", !puede("historias_crear"));
     $("#btnNueva").classList.toggle("hidden", !puede("historias_crear"));
@@ -618,9 +619,10 @@ const App = (() => {
   const tablaEditor = () => modoInforme ? "informes_formatos" : "formatos";
   const seccionEditor = () => getFormatoEditor()?.secciones?.find(s => s.id === parteEditorInforme);
   const esPortadaEditor = () => parteEditorInforme === "portada" || seccionEditor()?.tipo === "portada";
-  const defaultEditor = () => modoInforme ? (esPortadaEditor() ? Portada.predeterminada() : Informes.predeterminado()) : LAYOUT_DEFAULT;
+  const esPersonalEditor = () => seccionEditor()?.tipo === "personal";
+  const defaultEditor = () => modoInforme ? (esPersonalEditor() ? [] : esPortadaEditor() ? Portada.predeterminada() : Informes.predeterminado()) : LAYOUT_DEFAULT;
   const fuentesEditor = () => ({
-    ...(modoInforme && esPortadaEditor() ? Portada.origenes : modoInforme ? {
+    ...(modoInforme && esPersonalEditor() ? {} : modoInforme && esPortadaEditor() ? Portada.origenes : modoInforme ? {
       ...Object.fromEntries(formatos.flatMap(f => f.campos.filter(c => !["title","image","label","firma","foto"].includes(c.type))
         .map(c => [c.id, c.label]))), ...Informes.origenes
     } : {}),
@@ -686,8 +688,9 @@ const App = (() => {
     $("#tituloEditor").textContent = modoInforme ? "Editor de diseño de informes" : "Editor de formato";
     $("#parteInformeWrap").classList.toggle("hidden", !modoInforme);
     $("#accionesSeccion").classList.toggle("hidden", !modoInforme);
+    $("#avisoPersonalEditor").classList.toggle("hidden", !modoInforme || !esPersonalEditor());
     $("#parteInforme").innerHTML = '<option value="campos">Atención</option><option value="portada">Portada</option>' +
-      (f.secciones || []).map(s => `<option value="${esc(s.id)}">${esc(s.nombre)} (${s.tipo === "portada" ? "informe" : "atención"})</option>`).join("");
+      (f.secciones || []).map(s => `<option value="${esc(s.id)}">${esc(s.nombre)} (${s.tipo === "personal" ? "personal editable" : s.tipo === "portada" ? "informe" : "atención clínica"})</option>`).join("");
     $("#parteInforme").value = parteEditorInforme;
     const campos = modoInforme && seccionEditor() ? seccionEditor().campos :
       modoInforme && parteEditorInforme === "portada" ? (f.portada || Portada.predeterminada()) : f.campos;
@@ -709,6 +712,7 @@ const App = (() => {
   function cambiarFormatoEditor(id) {
     commitEditor();
     formatoEditorId = id;
+    if (modoInforme && !["campos", "portada"].includes(parteEditorInforme) && !seccionEditor()) parteEditorInforme = "campos";
     abrirEditor();
   }
 
@@ -793,13 +797,13 @@ const App = (() => {
     toast("Formato restablecido (recuerda guardar)", "");
   }
 
-  function nuevaSeccion(duplicar) {
+  function nuevaSeccion(duplicar, paraPersonal = false) {
     if (!exigir(puede("informes_editar"))) return;
     commitEditor();
     const f = getFormatoEditor();
     const original = seccionEditor();
-    const tipo = duplicar ? (esPortadaEditor() ? "portada" : "atencion") : $("#tipoSeccion").value;
-    const nombre = prompt("Nombre de la sección:", duplicar ? (original?.nombre || (tipo === "portada" ? "Portada" : "Atención")) + " (copia)" : "Nueva sección");
+    const tipo = paraPersonal ? "personal" : duplicar ? (seccionEditor()?.tipo || (esPortadaEditor() ? "portada" : "atencion")) : $("#tipoSeccion").value;
+    const nombre = prompt("Nombre de la sección:", duplicar ? (original?.nombre || (esPortadaEditor() ? "Portada" : "Atención")) + (paraPersonal ? " (personal)" : " (copia)") : "Nueva sección");
     if (nombre === null) return;
     if (!nombre.trim()) { toast("Escribe un nombre para la sección.", "error"); return; }
     const campos = duplicar ? Editor.obtenerLayout() : [];
@@ -807,6 +811,7 @@ const App = (() => {
     campos.forEach(c => {
       c.id = ids.get(c.id);
       if (c.visible_si && ids.has(c.visible_si)) c.visible_si = ids.get(c.visible_si);
+      if (paraPersonal && !Empresa.esOrigen(c.origen)) delete c.origen;
     });
     const seccion = { id: "seccion_" + crypto.randomUUID(), nombre: nombre.trim(), tipo, campos };
     if (!f.secciones) f.secciones = [];
@@ -1200,7 +1205,7 @@ const App = (() => {
 
   async function abrirInformeGuardado() {
     if (!exigir(puedeCompletarInforme())) return;
-    if (Portada.ocupada() || abriendoInforme) { toast("Espera a que termine la operación en curso.", "error"); return; }
+    if (Portada.ocupada() || Personal.ocupada() || abriendoInforme) { toast("Espera a que termine la operación en curso.", "error"); return; }
     const id = $("#selInformeGuardado").value;
     if (!id) { toast("Selecciona un informe guardado.", "error"); return; }
     if (Informes.contexto() && !confirm("¿Abrir otro informe? Los cambios no guardados se perderán.")) return;
@@ -1220,8 +1225,11 @@ const App = (() => {
       }
       if (!Informes.formatos().some(f => f.id === data.formato_id))
         throw new Error("El diseño del informe ya no existe. Restaura ese diseño antes de abrirlo.");
-      if (!await Portada.cargar(data.datos)) return;
+      const { personal, ...datosPortada } = data.datos || {};
+      Personal.comprobar(personal);
+      if (!await Portada.cargar(datosPortada)) return;
       if (usuario?.id !== solicitante) return;
+      Personal.cargar(personal);
       informeGuardado = { id: data.id, actualizado_en: data.actualizado_en };
       $("#nombreInforme").value = data.nombre;
       $("#informeDesde").value = data.desde;
@@ -1234,18 +1242,19 @@ const App = (() => {
 
   function nuevoInformeGuardado() {
     if (!exigir(puedeCompletarInforme())) return;
-    if (Portada.ocupada() || abriendoInforme) { toast("Espera a que termine la operación en curso.", "error"); return; }
+    if (Portada.ocupada() || Personal.ocupada() || abriendoInforme) { toast("Espera a que termine la operación en curso.", "error"); return; }
     if (!confirm("¿Iniciar un informe nuevo? Los cambios no guardados se perderán.")) return;
     informeGuardado = null;
     $("#selInformeGuardado").value = "";
     $("#nombreInforme").value = "";
     Portada.limpiar();
+    Personal.limpiar();
     Informes.render();
   }
 
   async function eliminarInformeGuardado() {
     if (!exigir(puedeCompletarInforme())) return;
-    if (Portada.ocupada() || abriendoInforme) { toast("Espera a que termine la operación en curso.", "error"); return; }
+    if (Portada.ocupada() || Personal.ocupada() || abriendoInforme) { toast("Espera a que termine la operación en curso.", "error"); return; }
     const id = $("#selInformeGuardado").value;
     if (!id) { toast("Selecciona un informe guardado.", "error"); return; }
     if (!confirm("¿Eliminar este informe? Las historias clínicas no se modificarán.")) return;
@@ -1259,6 +1268,7 @@ const App = (() => {
         informeGuardado = null;
         $("#nombreInforme").value = "";
         Portada.limpiar();
+        Personal.limpiar();
         Informes.render();
       }
       try {
@@ -1278,7 +1288,7 @@ const App = (() => {
 
   async function guardarInformeCompleto() {
     if (!exigir(puedeCompletarInforme())) return;
-    if (Portada.ocupada() || abriendoInforme) { toast("Espera a que terminen de cargarse los anexos.", "error"); return; }
+    if (Portada.ocupada() || Personal.ocupada() || abriendoInforme) { toast("Espera a que terminen de cargarse los archivos.", "error"); return; }
     const nombre = $("#nombreInforme").value.trim();
     const contexto = Informes.contexto();
     if ($("#selInformeGuardado").value !== (informeGuardado?.id || "")) {
@@ -1288,10 +1298,10 @@ const App = (() => {
     if (!contexto || contexto.desde !== $("#informeDesde").value || contexto.hasta !== $("#informeHasta").value) {
       toast("Genera el informe con el rango actual antes de guardarlo.", "error"); return;
     }
-    try { Portada.validar(Informes.seleccionado()); }
+    try { Portada.validar(Informes.seleccionado()); Personal.validar(Informes.seleccionado()); }
     catch (error) { toast(error.message, "error"); return; }
     const registro = { nombre, desde: contexto.desde, hasta: contexto.hasta,
-      formato_id: Informes.seleccionado().id, datos: Portada.obtener() };
+      formato_id: Informes.seleccionado().id, datos: { ...Portada.obtener(), personal: Personal.obtener() } };
     const solicitante = usuario.id;
     $("#btnGuardarInforme").disabled = true;
     $("#formInforme").inert = true;
@@ -1341,7 +1351,7 @@ const App = (() => {
   async function buscarInforme(e) {
     e.preventDefault();
     if (!exigir(puede("informes_ver"))) return;
-    if (Portada.ocupada() || abriendoInforme) { toast("Espera a que termine la operación en curso.", "error"); return; }
+    if (Portada.ocupada() || Personal.ocupada() || abriendoInforme) { toast("Espera a que termine la operación en curso.", "error"); return; }
     $("#btnBuscarInforme").disabled = true;
     try {
       await Informes.cargarFormatos();
@@ -1364,7 +1374,7 @@ const App = (() => {
 
   async function pdfInforme() {
     if (!exigir(puede("informes_ver"))) return;
-    if (Portada.ocupada() || abriendoInforme) { toast("Espera a que terminen de cargarse los anexos.", "error"); return; }
+    if (Portada.ocupada() || Personal.ocupada() || abriendoInforme) { toast("Espera a que terminen de cargarse los archivos.", "error"); return; }
     if (!$("#resultadoInformes").children.length) { toast("Genera primero un informe con atenciones.", "error"); return; }
     if ($("#resultadoInformes").querySelector("[data-empresa-no-disponible]")) {
       toast("No se cargaron los datos de empresa. Recarga antes de generar el PDF.", "error"); return;
@@ -1378,7 +1388,7 @@ const App = (() => {
       .some(el => el.scrollHeight > el.clientHeight + 1)) {
       toast("La presentación no cabe en el diseño. Amplía el campo antes de exportar.", "error"); return;
     }
-    if ([...$("#resultadoInformes").querySelectorAll('.informe-portada input:not([type="file"])')]
+    if ([...$("#resultadoInformes").querySelectorAll('.informe-portada input:not([type="file"]):not([type="checkbox"])')]
       .some(el => el.scrollWidth > el.clientWidth + 1)) {
       toast("Un texto de portada no cabe en el diseño. Amplía el campo antes de exportar.", "error"); return;
     }
@@ -1388,7 +1398,9 @@ const App = (() => {
     $("#resultadoInformes").inert = true;
     try {
       Portada.validar(Informes.seleccionado());
+      Personal.validar(Informes.seleccionado());
       await Portada.esperarFirma();
+      await Personal.esperarFirmas();
       await Promise.all([...$("#resultadoInformes").querySelectorAll("img")].map(img => img.decode()));
       await Pdf.mostrar($("#resultadoInformes"));
       if (usuario?.id !== solicitante) $("#visorPdf").close();
@@ -1454,6 +1466,7 @@ const App = (() => {
     });
     $("#btnNuevaSeccion").addEventListener("click", () => nuevaSeccion(false));
     $("#btnDuplicarSeccion").addEventListener("click", () => nuevaSeccion(true));
+    $("#btnCopiarPersonal").addEventListener("click", () => nuevaSeccion(true, true));
     $("#btnRenombrarSeccion").addEventListener("click", renombrarSeccion);
     $("#btnEliminarSeccion").addEventListener("click", eliminarSeccion);
     $("#btnPdfInforme").addEventListener("click", pdfInforme);

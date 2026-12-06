@@ -35,7 +35,7 @@ const Pdf = (() => {
           clone.parentElement.style.overflow = "visible";
           doc.querySelectorAll(".topbar,.site-footer,.login-overlay,.lightbox,dialog").forEach(el => el.remove());
           clone.querySelectorAll(".firma-limpiar,.fotos-acciones,.foto-borrar,.portada-controles").forEach(el => el.remove());
-          clone.querySelectorAll("input:not([type=checkbox]),textarea,select").forEach(el => {
+          clone.querySelectorAll("input:not([type=checkbox]):not([type=file]),textarea,select").forEach(el => {
             const text = doc.createElement("div");
             text.className = "pdf-value";
             text.textContent = el.value;

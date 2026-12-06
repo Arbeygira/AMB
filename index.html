@@ -7,7 +7,7 @@
   <link rel="icon" id="favicon" href="favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=14" />
+  <link rel="stylesheet" href="css/styles.css?v=15" />
 </head>
 <body>
   <header class="topbar">
@@ -110,6 +110,15 @@
           <button class="btn" type="button" id="btnDisenarInforme">Editar diseño</button>
           <button class="btn" type="button" id="btnPdfInforme" disabled>Ver PDF del informe</button>
         </div>
+        <div id="gestionPersonal" class="hidden">
+          <h3>Personal del informe</h3>
+          <div class="toolbar-actions">
+            <label>Plantilla de personal <select id="selPlantillaPersonal"></select></label>
+            <button class="btn" type="button" id="btnAgregarPersonal">＋ Agregar persona</button>
+          </div>
+          <p class="muted">Agrega una copia por persona y completa sus datos en la hoja. Las historias clínicas no se modifican.</p>
+          <div id="listaPersonal"></div>
+        </div>
         <p class="muted">Se filtra la fecha de consulta/atención del formulario (campo fecha_consulta), no la fecha de creación. Las historias sin esa fecha no se incluyen. El resumen reúne los datos registrados, sin inventar contenido clínico.</p>
         <p id="estadoInformes" role="status"></p>
       </form>
@@ -138,9 +147,10 @@
     <div class="form-toolbar">
       <div class="toolbar-actions">
         <span id="accionesSeccion" class="toolbar-actions hidden">
-          <select id="tipoSeccion" aria-label="Tipo de sección nueva"><option value="atencion">Por atención</option><option value="portada">Por informe</option></select>
+          <select id="tipoSeccion" aria-label="Tipo de sección nueva"><option value="personal">Personal editable (repetible)</option><option value="atencion">Por atención clínica</option><option value="portada">Por informe</option></select>
           <button class="btn" type="button" id="btnNuevaSeccion">＋ Sección</button>
           <button class="btn" type="button" id="btnDuplicarSeccion">⧉ Sección</button>
+          <button class="btn" type="button" id="btnCopiarPersonal">Copiar como personal</button>
           <button class="btn" type="button" id="btnRenombrarSeccion">Renombrar sección</button>
           <button class="btn danger" type="button" id="btnEliminarSeccion">Eliminar sección</button>
         </span>
@@ -152,6 +162,7 @@
         <button class="btn primary" id="btnGuardarFormato">💾 Guardar formato</button>
       </div>
     </div>
+    <p id="avisoPersonalEditor" class="muted hidden">En una plantilla de personal, los campos normales se rellenan manualmente para cada persona. Guarda el formato antes de usarlo en un informe.</p>
     <div class="editor-layout">
       <div class="sheet-scroll">
         <div class="sheet editor-sheet" id="hojaEditor"><!-- bloques editables --></div>
@@ -373,9 +384,10 @@
   <script src="js/layout-default.js?v=13"></script>
   <script src="js/editor.js?v=14"></script>
   <script src="js/empresa.js?v=13"></script>
-  <script src="js/pdf.js?v=14"></script>
+  <script src="js/pdf.js?v=15"></script>
   <script src="js/portada.js?v=14"></script>
-  <script src="js/informes.js?v=14"></script>
-  <script src="js/app.js?v=14"></script>
+  <script src="js/personal.js?v=15"></script>
+  <script src="js/informes.js?v=15"></script>
+  <script src="js/app.js?v=15"></script>
 </body>
 </html>
