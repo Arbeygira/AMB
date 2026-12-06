@@ -1,5 +1,20 @@
 const Pdf = (() => {
   let url = null;
+  function finPagina(canvas, inicio, alto) {
+    const limite = Math.min(canvas.height, inicio + alto);
+    if (limite === canvas.height) return limite;
+    const margen = Math.min(Math.round(alto * 0.08), limite - inicio - 1);
+    const pixeles = canvas.getContext("2d").getImageData(0, limite - margen, canvas.width, margen).data;
+    for (let fila = margen - 1; fila >= 0; fila--) {
+      let oscuros = 0;
+      for (let x = 0; x < canvas.width; x += 3) {
+        const i = (fila * canvas.width + x) * 4;
+        if (pixeles[i] < 220 || pixeles[i + 1] < 220 || pixeles[i + 2] < 220) oscuros++;
+      }
+      if (oscuros <= canvas.width / 3 * 0.02) return limite - margen + fila + 1;
+    }
+    return limite;
+  }
   async function mostrar(sheet) {
     if (!window.html2canvas || !window.jspdf) throw new Error("No se cargaron las herramientas PDF. Recarga la página.");
     await document.fonts.ready;
@@ -30,14 +45,16 @@ const Pdf = (() => {
         },
       });
       const pageHeight = Math.round(canvas.width * 792 / 612);
-      for (let y = 0; y < canvas.height; y += pageHeight) {
+      for (let y = 0; y < canvas.height;) {
+        const fin = finPagina(canvas, y, pageHeight);
         const page = document.createElement("canvas");
         page.width = canvas.width;
-        page.height = Math.min(pageHeight, canvas.height - y);
+        page.height = fin - y;
         page.getContext("2d").drawImage(canvas, 0, y, canvas.width, page.height, 0, 0, page.width, page.height);
         if (!primera) pdf.addPage();
         primera = false;
         pdf.addImage(page.toDataURL("image/png"), "PNG", 0, 0, 612, page.height * 612 / page.width, undefined, "FAST");
+        y = fin;
       }
       canvas.width = canvas.height = 0;
     }

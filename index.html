@@ -7,7 +7,7 @@
   <link rel="icon" id="favicon" href="favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=13" />
+  <link rel="stylesheet" href="css/styles.css?v=14" />
 </head>
 <body>
   <header class="topbar">
@@ -43,7 +43,7 @@
       <div class="panel-head">
         <h2>Historias clínicas registradas</h2>
         <div class="list-actions">
-          <input type="search" id="buscador" placeholder="Buscar por nombre o documento…" />
+          <input type="search" id="buscador" placeholder="Buscar por documento…" aria-label="Buscar por documento" />
           <button class="btn primary" id="btnNueva">+ Nueva historia</button>
         </div>
       </div>
@@ -60,10 +60,8 @@
           </thead>
           <tbody></tbody>
         </table>
-        <div id="listaVacia" class="empty-state hidden">
-          <p>😶 No hay historias registradas todavía.</p>
-          <button class="btn primary" onclick="App.nuevaHistoria()">Crear la primera historia</button>
-        </div>
+        <p id="estadoHistorias" role="status">Escribe un documento para consultar historias.</p>
+        <div id="listaVacia" class="empty-state hidden"><p>No se encontraron historias para este documento.</p></div>
       </div>
     </div>
   </main>
@@ -139,6 +137,13 @@
     </div>
     <div class="form-toolbar">
       <div class="toolbar-actions">
+        <span id="accionesSeccion" class="toolbar-actions hidden">
+          <select id="tipoSeccion" aria-label="Tipo de sección nueva"><option value="atencion">Por atención</option><option value="portada">Por informe</option></select>
+          <button class="btn" type="button" id="btnNuevaSeccion">＋ Sección</button>
+          <button class="btn" type="button" id="btnDuplicarSeccion">⧉ Sección</button>
+          <button class="btn" type="button" id="btnRenombrarSeccion">Renombrar sección</button>
+          <button class="btn danger" type="button" id="btnEliminarSeccion">Eliminar sección</button>
+        </span>
         <button class="btn" id="btnAgregarCampo">＋ Agregar campo</button>
         <button class="btn danger" id="btnEliminarCampo" disabled>🗑 Eliminar campo</button>
         <button class="btn" id="btnRestablecer">↺ Restablecer</button>
@@ -186,6 +191,9 @@
             <button class="btn small" id="btnSubirImagen" type="button">📷 Subir imagen…</button>
             <input type="file" id="inpImagen" accept="image/*" class="hidden" />
           </div>
+          <label id="propFotoTamanoWrap" class="hidden">Tamaño de cada foto (px; vacío = automático)
+            <input type="number" id="propFotoTamano" min="48" max="768" step="8" />
+          </label>
           <label>Mostrar solo si está marcada la casilla
             <select id="propCondicion">
               <option value="">(siempre visible)</option>
@@ -363,11 +371,11 @@
   <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
   <script src="js/config.js?v=13"></script>
   <script src="js/layout-default.js?v=13"></script>
-  <script src="js/editor.js?v=13"></script>
+  <script src="js/editor.js?v=14"></script>
   <script src="js/empresa.js?v=13"></script>
-  <script src="js/pdf.js?v=13"></script>
-  <script src="js/portada.js?v=13"></script>
-  <script src="js/informes.js?v=13"></script>
-  <script src="js/app.js?v=13"></script>
+  <script src="js/pdf.js?v=14"></script>
+  <script src="js/portada.js?v=14"></script>
+  <script src="js/informes.js?v=14"></script>
+  <script src="js/app.js?v=14"></script>
 </body>
 </html>

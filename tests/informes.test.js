@@ -16,13 +16,14 @@ function entorno(historias) {
     appendChild(el) { this.children.push(el); }
     replaceChildren() { this.children = []; }
     querySelectorAll() { return []; }
+    querySelector() { return null; }
   }
   const elementos = Object.fromEntries([
     "selInforme", "resultadoInformes", "estadoInformes", "btnPdfInforme", "informeDesde", "informeHasta"
   ].map(id => [id, new Elemento()]));
   elementos.informeDesde.value = "2026-04-01";
   elementos.informeHasta.value = "2026-04-30";
-  const db = { llamadas: [], error: null, pendiente: null };
+  const db = { llamadas: [], error: null, pendiente: null, formatos: [] };
   const context = vm.createContext({
     document: { getElementById: id => elementos[id], createElement: () => new Elemento() },
     window: { dispatchEvent() {} }, Event: class {},
@@ -34,7 +35,7 @@ function entorno(historias) {
         range(inicio, fin) { this.inicio = inicio; this.fin = fin; return this; },
         then(resolve, reject) {
           db.llamadas.push(this);
-          const data = (tabla === "informes_formatos" ? [] : historias).filter(h =>
+          const data = (tabla === "informes_formatos" ? db.formatos : historias).filter(h =>
             this.filtros.every(([campo, valor, op]) => {
               assert.equal(campo, "datos->>fecha_consulta");
               return op === "gte" ? h.datos.fecha_consulta >= valor : h.datos.fecha_consulta <= valor;
@@ -126,4 +127,47 @@ test("muestra la configuración de empresa vigente en el informe y señala si no
   assert.equal(elementos.resultadoInformes.children[0].children[0].children[1].textContent, "567-8");
   informes.actualizarEmpresa("Empresa", null);
   assert.equal(elementos.resultadoInformes.children[0].children[0].children[1].dataset.empresaNoDisponible, "true");
+});
+
+test("repite las secciones de atención por cada historia y conserva sus datos", async () => {
+  const { informes, elementos } = entorno([historia(1, "2026-04-15"), historia(2, "2026-04-16")]);
+  await informes.cargarFormatos();
+  informes.setFormatos([{ id: "extra", nombre: "Con secciones", campos: [],
+    secciones: [{ id: "detalle", tipo: "atencion", campos: [
+      { id: "dato", type: "textarea", origen: "diagnostico", label: "Diagnóstico", x: 0, y: 0, w: 200, h: 80 }
+    ] }]
+  }]);
+  elementos.selInforme.value = "extra";
+  await informes.buscar("Empresa");
+  const hojas = elementos.resultadoInformes.children;
+  assert.equal(hojas.length, 4);
+  assert.equal(hojas[1].children[0].children[1].textContent, "Diagnóstico registrado");
+  assert.equal(hojas[3].children[0].children[1].textContent, "Diagnóstico registrado");
+  assert.notEqual(hojas[1].id, hojas[3].id);
+});
+
+test("recupera las secciones adicionales de un diseño guardado", async () => {
+  const { informes, db } = entorno([]);
+  db.formatos = [{ id: "guardado", layout: { nombre: "Diseño", campos: [], portada: [],
+    secciones: [{ id: "extra", nombre: "Detalle", tipo: "portada", campos: [] }] } }];
+  await informes.cargarFormatos();
+  assert.equal(informes.formatos()[0].secciones[0].nombre, "Detalle");
+});
+
+test("amplía texto largo y desplaza los campos posteriores sin modificar el diseño", () => {
+  const context = vm.createContext({ document: {}, window: {} });
+  vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "js", "editor.js"), "utf8"), context);
+  const editor = vm.runInContext("Editor", context);
+  const texto = { scrollHeight: 300, clientHeight: 50 };
+  const a = { dataset: { campoLayout: "a" }, style: {}, querySelector: () => texto };
+  const b = { dataset: { campoLayout: "b" }, style: {}, querySelector: () => null };
+  const hoja = { children: [a, b], style: {} };
+  const campos = [
+    { id: "a", type: "textarea", x: 0, y: 0, w: 200, h: 80 },
+    { id: "b", type: "text", x: 0, y: 100, w: 200, h: 56 }
+  ];
+  editor.ajustarTexto(hoja, campos);
+  assert.equal(a.style.height, "330px");
+  assert.equal(b.style.top, "350px");
+  assert.equal(campos[1].y, 100);
 });

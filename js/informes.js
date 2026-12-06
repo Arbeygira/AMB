@@ -37,7 +37,7 @@ const Informes = (() => {
     const { data, error } = await sb.from("informes_formatos").select("id, layout").order("id");
     if (actual !== consulta) return;
     if (error) throw new Error("No se pudieron cargar los diseños de informes: " + error.message + ". Verifica la actualización 04.");
-    setFormatos(data.length ? data.map(f => ({ id: f.id, nombre: f.layout.nombre, campos: f.layout.campos, portada: f.layout.portada })) :
+    setFormatos(data.length ? data.map(f => ({ id: f.id, nombre: f.layout.nombre, campos: f.layout.campos, portada: f.layout.portada, secciones: f.layout.secciones || [] })) :
       [{ id: "informe_principal", nombre: "Informe de atención", campos: predeterminado() }]);
     cargado = true;
   }
@@ -75,6 +75,7 @@ const Informes = (() => {
   function crearCampo(campo, datos) {
     const div = document.createElement("div");
     div.className = "campo tipo-" + (Empresa.esOrigen(campo.origen) ? "text" : campo.type);
+    div.dataset.campoLayout = campo.id;
     Object.assign(div.style, { left: campo.x + "px", top: campo.y + "px", width: campo.w + "px", height: campo.h + "px" });
     if (!campo.origen) {
       // Titulos, logo y pie fijos utilizan el mismo renderizador que las historias.
@@ -95,8 +96,14 @@ const Informes = (() => {
     if (Array.isArray(valor)) {
       contenido.classList.add("informe-fotos");
       const columnas = Math.max(1, Math.ceil(Math.sqrt(valor.length * campo.w / Math.max(1, campo.h - 24))));
-      contenido.style.gridTemplateColumns = `repeat(${columnas}, minmax(0, 1fr))`;
-      contenido.style.gridTemplateRows = `repeat(${Math.max(1, Math.ceil(valor.length / columnas))}, minmax(0, 1fr))`;
+      if (campo.fotoTamano) {
+        const tamano = Math.max(48, Math.min(768, campo.fotoTamano, campo.w - 16));
+        contenido.style.gridTemplateColumns = `repeat(auto-fill, ${tamano}px)`;
+        contenido.style.gridAutoRows = tamano + "px";
+      } else {
+        contenido.style.gridTemplateColumns = `repeat(${columnas}, minmax(0, 1fr))`;
+        contenido.style.gridTemplateRows = `repeat(${Math.max(1, Math.ceil(valor.length / columnas))}, minmax(0, 1fr))`;
+      }
       if (!valor.length) contenido.textContent = "Sin fotos registradas.";
       valor.forEach(src => {
         const img = document.createElement("img");
@@ -113,20 +120,24 @@ const Informes = (() => {
     root.replaceChildren();
     const formato = seleccionado();
     if (!contexto || !formato) return;
-    const altura = Math.ceil(Math.max(1056, ...formato.campos.map(c => c.y + c.h + 24)) / 1056) * 1056;
     if (typeof Portada !== "undefined") Portada.render(root, formato, render, Empresa.valores(contexto.empresa, contexto.detalles));
     registros.forEach(historia => {
-      const sheet = document.createElement("section");
-      sheet.id = "informe_atencion_" + historia.id;
-      sheet.className = "sheet informe-hoja";
-      sheet.style.height = altura + "px";
       const datos = datosInforme(historia);
-      formato.campos.forEach(c => {
-        const condicion = formato.campos.find(f => f.id === c.visible_si);
-        if (c.visible_si && !datos[condicion?.origen]) return;
-        sheet.appendChild(crearCampo(c, datos));
+      const secciones = [{ id: "principal", campos: formato.campos },
+        ...(formato.secciones || []).filter(s => s.tipo === "atencion")];
+      secciones.forEach(seccion => {
+        const sheet = document.createElement("section");
+        sheet.id = "informe_atencion_" + historia.id + "_" + seccion.id;
+        sheet.className = "sheet informe-hoja";
+        sheet.style.height = Math.ceil(Math.max(1056, ...seccion.campos.map(c => c.y + c.h + 24)) / 1056) * 1056 + "px";
+        seccion.campos.forEach(c => {
+          const condicion = seccion.campos.find(f => f.id === c.visible_si);
+          if (c.visible_si && !datos[condicion?.origen]) return;
+          sheet.appendChild(crearCampo(c, datos));
+        });
+        root.appendChild(sheet);
+        Editor.ajustarTexto(sheet, seccion.campos);
       });
-      root.appendChild(sheet);
     });
     $("btnPdfInforme").disabled = !root.children.length;
     $("estadoInformes").textContent = `${registros.length} atención(es) entre ${fecha(contexto.desde)} y ${fecha(contexto.hasta)}.`;

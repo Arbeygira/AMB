@@ -132,6 +132,7 @@ const Portada = (() => {
   function campoPortada(campo, continuaciones, actualizar, empresa) {
     const div = document.createElement("div");
     div.className = "campo tipo-" + (Empresa.esOrigen(campo.origen) ? "text" : campo.type);
+    div.dataset.campoLayout = campo.id;
     Object.assign(div.style, { left: campo.x + "px", top: campo.y + "px", width: campo.w + "px", height: campo.h + "px" });
     if (!campo.origen) { div.innerHTML = Editor.contenidoCampo(campo, true); return div; }
     const label = document.createElement("label");
@@ -147,6 +148,11 @@ const Portada = (() => {
       el.addEventListener("input", () => {
         if (campo.origen === "personalizado") datos.campos[campo.id] = el.value;
         else datos[campo.origen] = el.value;
+        if (el.tagName === "TEXTAREA") {
+          const sheet = div.parentElement;
+          Editor.ajustarTexto(sheet, sheet._campos);
+          window.dispatchEvent(new Event("resize"));
+        }
       });
       div.appendChild(el);
     } else if (campo.origen === "firma_representante") {
@@ -254,14 +260,20 @@ const Portada = (() => {
 
   function render(root, formato, actualizar, empresa) {
     cargasFirma = [];
-    const campos = formato.portada || predeterminada();
-    const sheet = document.createElement("section");
-    sheet.id = "informe_portada"; sheet.className = "sheet informe-hoja";
-    sheet.style.height = Math.ceil(Math.max(1056, ...campos.map(c => c.y + c.h + 24)) / 1056) * 1056 + "px";
     const continuaciones = [];
-    [...campos].sort((a, b) => a.y - b.y || a.x - b.x)
-      .forEach(campo => sheet.appendChild(campoPortada(campo, continuaciones, actualizar, empresa)));
-    root.appendChild(sheet);
+    const secciones = [{ id: "principal", campos: formato.portada || predeterminada() },
+      ...(formato.secciones || []).filter(s => s.tipo === "portada")];
+    secciones.forEach(seccion => {
+      const sheet = document.createElement("section");
+      sheet.id = seccion.id === "principal" ? "informe_portada" : "informe_portada_" + seccion.id;
+      sheet.className = "sheet informe-hoja informe-portada";
+      sheet._campos = seccion.campos;
+      sheet.style.height = Math.ceil(Math.max(1056, ...seccion.campos.map(c => c.y + c.h + 24)) / 1056) * 1056 + "px";
+      [...seccion.campos].sort((a, b) => a.y - b.y || a.x - b.x)
+        .forEach(campo => sheet.appendChild(campoPortada(campo, continuaciones, actualizar, empresa)));
+      root.appendChild(sheet);
+      Editor.ajustarTexto(sheet, seccion.campos);
+    });
     continuaciones.forEach((pagina, i) => {
       const hoja = document.createElement("section");
       hoja.id = "informe_anexo_" + i; hoja.className = "sheet informe-hoja portada-pagina-anexo";
@@ -275,7 +287,8 @@ const Portada = (() => {
     if (error) throw error;
   }
   function validar(formato) {
-    const campos = formato.portada || predeterminada();
+    const campos = (formato.portada || predeterminada()).concat(
+      ...(formato.secciones || []).filter(s => s.tipo === "portada").map(s => s.campos));
     const origenes = new Set(campos.map(c => c.origen));
     if (["evento", "periodo", "presentacion", "firma_representante"].some(id => datos[id] && !origenes.has(id)))
       throw new Error("Hay información de portada que no aparece en este diseño. Restablece sus campos antes de exportar.");

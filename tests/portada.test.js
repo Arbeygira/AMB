@@ -37,7 +37,7 @@ function entorno() {
   };
   const context = vm.createContext({
     document: { createElement: tipo => new Elemento(tipo) }, window: { pdfjsLib },
-    Image: Imagen, Editor: { contenidoCampo: () => "" }, crypto: { randomUUID: () => "archivo" },
+    Image: Imagen, Editor: { contenidoCampo: () => "", ajustarTexto() {} }, crypto: { randomUUID: () => "archivo" },
     atob: valor => Buffer.from(valor, "base64").toString("binary"), Uint8Array, Map, Set,
     FileReader: class { readAsDataURL(file) { this.result = file.data; queueMicrotask(() => this.onload()); } }
   });
@@ -94,4 +94,21 @@ test("restaura todas las páginas PDF y rechaza anexos sin posición en el dise�
   portada.validar(formato);
   portada.limpiar();
   assert.deepEqual(Object.keys(portada.obtener().anexos), []);
+});
+
+test("las secciones adicionales por informe conservan y validan sus campos propios", () => {
+  const { portada, Elemento } = entorno();
+  portada.configurar(true, () => {});
+  const formato = { portada: [], secciones: [{ id: "extra", tipo: "portada", campos: [
+    { id: "observacion", type: "text", origen: "personalizado", label: "Observación", x: 0, y: 0, w: 200, h: 56 }
+  ] }] };
+  const root = new Elemento("root");
+  portada.render(root, formato, () => {});
+  assert.equal(root.children.length, 2);
+  const input = root.children[1].children[0].children[1];
+  input.value = "Dato independiente";
+  input.eventos.input();
+  assert.equal(portada.obtener().campos.observacion, "Dato independiente");
+  portada.validar(formato);
+  assert.throws(() => portada.validar({ portada: [] }), /campos personalizados/);
 });

@@ -181,6 +181,7 @@ const Editor = (() => {
     document.getElementById("propOpciones").value = (c.options || []).join(", ");
     document.getElementById("propTexto").value = c.text || "";
     document.getElementById("propOrigen").value = c.origen || "";
+    document.getElementById("propFotoTamano").value = c.fotoTamano || "";
     // Casillas disponibles para condicionar la visibilidad de este campo
     const selCond = document.getElementById("propCondicion");
     selCond.innerHTML = '<option value="">(siempre visible)</option>' +
@@ -195,6 +196,7 @@ const Editor = (() => {
     document.getElementById("propOpcionesWrap").classList.toggle("hidden", tipo !== "select");
     document.getElementById("propTextoWrap").classList.toggle("hidden", tipo !== "label");
     document.getElementById("propImagenWrap").classList.toggle("hidden", tipo !== "image");
+    document.getElementById("propFotoTamanoWrap").classList.toggle("hidden", tipo !== "foto");
   }
 
   function sincronizarProps(c) {
@@ -215,6 +217,11 @@ const Editor = (() => {
         .split(",").map(s => s.trim()).filter(Boolean);
     }
     if (c.type === "label") c.text = document.getElementById("propTexto").value;
+    if (c.type === "foto") {
+      const tamano = parseInt(document.getElementById("propFotoTamano").value, 10);
+      if (Number.isFinite(tamano)) c.fotoTamano = Math.max(48, Math.min(768, tamano));
+      else delete c.fotoTamano;
+    }
     if (origenes) {
       const origen = document.getElementById("propOrigen").value;
       if (origen) c.origen = origen; else delete c.origen;
@@ -288,10 +295,30 @@ const Editor = (() => {
     return JSON.parse(JSON.stringify(layout));
   }
 
+  function ajustarTexto(sheet, campos) {
+    const anteriores = [];
+    let fondo = 1056;
+    [...campos].sort((a, b) => a.y - b.y || a.x - b.x).forEach(campo => {
+      const div = [...sheet.children].find(el => el.dataset.campoLayout === campo.id);
+      if (!div) return;
+      const desplazamiento = anteriores.reduce((max, anterior) =>
+        anterior.fin <= campo.y ? Math.max(max, anterior.desplazamiento + anterior.extra) : max, 0);
+      div.style.top = (campo.y + desplazamiento) + "px";
+      div.style.height = campo.h + "px";
+      const texto = campo.type === "textarea" ? div.querySelector("textarea, .informe-valor:not(.informe-fotos)") :
+        campo.type === "foto" ? div.querySelector(".fotos-box, .informe-fotos") : null;
+      const extra = texto ? Math.max(0, texto.scrollHeight - texto.clientHeight) : 0;
+      div.style.height = (campo.h + extra) + "px";
+      anteriores.push({ fin: campo.y + campo.h, desplazamiento, extra });
+      fondo = Math.max(fondo, campo.y + desplazamiento + campo.h + extra + 24);
+    });
+    sheet.style.height = Math.ceil(fondo / 1056) * 1056 + "px";
+  }
+
   function init() {
     document.getElementById("btnAgregarCampo").addEventListener("click", agregarCampo);
     document.getElementById("btnEliminarCampo").addEventListener("click", eliminarCampo);
-    ["propLabel", "propTipo", "propOpciones", "propTexto", "propCondicion", "propOrigen", "propX", "propY", "propW", "propH"].forEach(id =>
+    ["propLabel", "propTipo", "propOpciones", "propTexto", "propCondicion", "propOrigen", "propFotoTamano", "propX", "propY", "propW", "propH"].forEach(id =>
       document.getElementById(id).addEventListener("change", aplicarProps));
     // Subida de imagen para el campo seleccionado
     const inpImagen = document.getElementById("inpImagen");
@@ -314,5 +341,5 @@ const Editor = (() => {
     });
   }
 
-  return { init, cargar, obtenerLayout, contenidoCampo, esc, procesarImagen };
+  return { init, cargar, obtenerLayout, contenidoCampo, esc, procesarImagen, ajustarTexto };
 })();

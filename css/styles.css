@@ -420,11 +420,11 @@ tbody tr:hover { background: #f7fafd; }
 }
 .fotos-acciones { display: flex; gap: 6px; flex-wrap: wrap; }
 .fotos-grid { display: flex; flex-wrap: wrap; gap: 8px; }
-.foto-thumb { position: relative; width: 86px; height: 86px; }
+.foto-thumb { position: relative; width: var(--foto-tamano, 86px); height: var(--foto-tamano, 86px); }
 .foto-thumb img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
   border-radius: 6px;
   border: 1px solid var(--borde);
   cursor: zoom-in;

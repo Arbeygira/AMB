@@ -6,6 +6,8 @@ const App = (() => {
   let formatoEditorId = null;// formato abierto en el editor
   let formatoFormId = null;  // formato usado por el formulario
   let historias = [];        // caché de la lista
+  let versionBusquedaHistorias = 0;
+  let esperaBusquedaHistorias = null;
   let historiaId = null;     // id de la historia en edición (null = nueva)
   let online = false;        // hay conexión con Supabase
   let usuario = null;        // usuario autenticado (Supabase Auth)
@@ -120,6 +122,9 @@ const App = (() => {
       perfil = null;
       appIniciada = false;
       historias = [];
+      versionBusquedaHistorias++;
+      clearTimeout(esperaBusquedaHistorias);
+      $("#buscador").value = "";
       formatos = [];
       roles = [];
       modoInforme = false;
@@ -196,7 +201,6 @@ const App = (() => {
     $("#tabAdmin").classList.toggle("hidden", !esAdmin() && !puede("empresa_editar"));
     $("#tabNueva").classList.toggle("hidden", !puede("historias_crear"));
     $("#btnNueva").classList.toggle("hidden", !puede("historias_crear"));
-    $("#listaVacia button").classList.toggle("hidden", !puede("historias_crear"));
     if (!esAdmin() && !puede(permisoEditor()) && !puede("empresa_editar")) {
       if ($("#view-editor").classList.contains("active") ||
           $("#view-admin").classList.contains("active")) {
@@ -612,9 +616,11 @@ const App = (() => {
   const formatosEditor = () => modoInforme ? Informes.formatos() : formatos;
   const getFormatoEditor = () => formatosEditor().find(f => f.id === formatoEditorId) || formatosEditor()[0];
   const tablaEditor = () => modoInforme ? "informes_formatos" : "formatos";
-  const defaultEditor = () => modoInforme ? (parteEditorInforme === "portada" ? Portada.predeterminada() : Informes.predeterminado()) : LAYOUT_DEFAULT;
+  const seccionEditor = () => getFormatoEditor()?.secciones?.find(s => s.id === parteEditorInforme);
+  const esPortadaEditor = () => parteEditorInforme === "portada" || seccionEditor()?.tipo === "portada";
+  const defaultEditor = () => modoInforme ? (esPortadaEditor() ? Portada.predeterminada() : Informes.predeterminado()) : LAYOUT_DEFAULT;
   const fuentesEditor = () => ({
-    ...(modoInforme && parteEditorInforme === "portada" ? Portada.origenes : modoInforme ? {
+    ...(modoInforme && esPortadaEditor() ? Portada.origenes : modoInforme ? {
       ...Object.fromEntries(formatos.flatMap(f => f.campos.filter(c => !["title","image","label","firma","foto"].includes(c.type))
         .map(c => [c.id, c.label]))), ...Informes.origenes
     } : {}),
@@ -679,8 +685,13 @@ const App = (() => {
     syncSelectores();
     $("#tituloEditor").textContent = modoInforme ? "Editor de diseño de informes" : "Editor de formato";
     $("#parteInformeWrap").classList.toggle("hidden", !modoInforme);
+    $("#accionesSeccion").classList.toggle("hidden", !modoInforme);
+    $("#parteInforme").innerHTML = '<option value="campos">Atención</option><option value="portada">Portada</option>' +
+      (f.secciones || []).map(s => `<option value="${esc(s.id)}">${esc(s.nombre)} (${s.tipo === "portada" ? "informe" : "atención"})</option>`).join("");
     $("#parteInforme").value = parteEditorInforme;
-    Editor.cargar(modoInforme && parteEditorInforme === "portada" ? (f.portada || Portada.predeterminada()) : f.campos, fuentesEditor());
+    const campos = modoInforme && seccionEditor() ? seccionEditor().campos :
+      modoInforme && parteEditorInforme === "portada" ? (f.portada || Portada.predeterminada()) : f.campos;
+    Editor.cargar(campos, fuentesEditor());
   }
 
   // Vuelca los cambios del editor al formato en memoria antes de cambiar o guardar
@@ -688,7 +699,8 @@ const App = (() => {
     const f = getFormatoEditor();
     if (!f) return;
     if ($("#view-editor").classList.contains("active")) {
-      if (modoInforme && parteEditorInforme === "portada") f.portada = Editor.obtenerLayout();
+      if (modoInforme && seccionEditor()) seccionEditor().campos = Editor.obtenerLayout();
+      else if (modoInforme && parteEditorInforme === "portada") f.portada = Editor.obtenerLayout();
       else f.campos = Editor.obtenerLayout();
     }
     f.nombre = $("#inpNombreFormato").value.trim() || f.nombre;
@@ -707,8 +719,10 @@ const App = (() => {
     const nombre = duplicar ? base.nombre + " (copia)" : (modoInforme ? "Nuevo informe " : "Nuevo formato ") + (formatosEditor().length + 1);
     const f = formatoNuevo(nombre, base ? base.campos : (modoInforme ? Informes.predeterminado() : defaultEditor()));
     if (modoInforme) f.portada = base?.portada ? JSON.parse(JSON.stringify(base.portada)) : Portada.predeterminada();
+    if (modoInforme) f.secciones = base?.secciones ? JSON.parse(JSON.stringify(base.secciones)) : [];
     formatosEditor().push(f);
     formatoEditorId = f.id;
+    if (modoInforme) parteEditorInforme = "campos";
     abrirEditor();
     toast("Formato creado: edítalo y presiona «Guardar formato»", "");
   }
@@ -757,7 +771,7 @@ const App = (() => {
     }
     const { error } = await sb.from(tablaEditor()).upsert({
       id: f.id,
-      layout: { nombre: f.nombre, campos: f.campos, ...(informe ? { portada: f.portada || Portada.predeterminada() } : {}) },
+      layout: { nombre: f.nombre, campos: f.campos, ...(informe ? { portada: f.portada || Portada.predeterminada(), secciones: f.secciones || [] } : {}) },
       actualizado_en: new Date().toISOString()
     });
     if (error) {
@@ -779,6 +793,49 @@ const App = (() => {
     toast("Formato restablecido (recuerda guardar)", "");
   }
 
+  function nuevaSeccion(duplicar) {
+    if (!exigir(puede("informes_editar"))) return;
+    commitEditor();
+    const f = getFormatoEditor();
+    const original = seccionEditor();
+    const tipo = duplicar ? (esPortadaEditor() ? "portada" : "atencion") : $("#tipoSeccion").value;
+    const nombre = prompt("Nombre de la sección:", duplicar ? (original?.nombre || (tipo === "portada" ? "Portada" : "Atención")) + " (copia)" : "Nueva sección");
+    if (nombre === null) return;
+    if (!nombre.trim()) { toast("Escribe un nombre para la sección.", "error"); return; }
+    const campos = duplicar ? Editor.obtenerLayout() : [];
+    const ids = new Map(campos.map(c => [c.id, "campo_" + crypto.randomUUID()]));
+    campos.forEach(c => {
+      c.id = ids.get(c.id);
+      if (c.visible_si && ids.has(c.visible_si)) c.visible_si = ids.get(c.visible_si);
+    });
+    const seccion = { id: "seccion_" + crypto.randomUUID(), nombre: nombre.trim(), tipo, campos };
+    if (!f.secciones) f.secciones = [];
+    f.secciones.push(seccion);
+    parteEditorInforme = seccion.id;
+    abrirEditor();
+  }
+
+  function renombrarSeccion() {
+    if (!exigir(puede("informes_editar"))) return;
+    const s = seccionEditor();
+    if (!s) { toast("Selecciona una sección adicional para renombrarla.", "error"); return; }
+    const nombre = prompt("Nombre de la sección:", s.nombre);
+    if (nombre === null) return;
+    if (!nombre.trim()) { toast("Escribe un nombre para la sección.", "error"); return; }
+    commitEditor(); s.nombre = nombre.trim(); abrirEditor();
+  }
+
+  function eliminarSeccion() {
+    if (!exigir(puede("informes_editar"))) return;
+    const s = seccionEditor();
+    if (!s) { toast("Selecciona una sección adicional para eliminarla.", "error"); return; }
+    if (!confirm(`¿Eliminar la sección "${s.nombre}" del diseño?`)) return;
+    const f = getFormatoEditor();
+    f.secciones = f.secciones.filter(item => item.id !== s.id);
+    parteEditorInforme = "campos";
+    abrirEditor();
+  }
+
   // ---------- Renderizar formulario según el formato ----------
   function renderFormulario(datos = {}) {
     const sheet = $("#hojaFormulario");
@@ -790,6 +847,7 @@ const App = (() => {
     campos.forEach(campo => {
       const div = document.createElement("div");
       div.className = "campo tipo-" + (Empresa.esOrigen(campo.origen) ? "text" : campo.type);
+      div.dataset.campoLayout = campo.id;
       Object.assign(div.style, {
         left: campo.x + "px", top: campo.y + "px",
         width: campo.w + "px", height: campo.h + "px"
@@ -808,12 +866,13 @@ const App = (() => {
       const input = div.querySelector("[data-campo]");
       if (input) {
         if (input.tagName === "CANVAS") initFirma(div, input, campo, datos[campo.id]);
-        else if (input.classList.contains("fotos-box")) initFotos(input, datos[campo.id]);
+        else if (input.classList.contains("fotos-box")) initFotos(input, datos[campo.id], campo, () => Editor.ajustarTexto(sheet, campos));
         else if (input.type === "checkbox") input.checked = !!datos[campo.id];
         else input.value = datos[campo.id] ?? "";
       }
     });
     sheet.style.minHeight = Math.max(1056, maxY + 60) + "px";
+    Editor.ajustarTexto(sheet, campos);
 
     // Campos condicionales: se muestran solo si su casilla asociada está marcada
     function actualizarCondicionales() {
@@ -825,6 +884,12 @@ const App = (() => {
     }
     sheet.onchange = e => {
       if (e.target.type === "checkbox") actualizarCondicionales();
+    };
+    sheet.oninput = e => {
+      if (e.target.tagName === "TEXTAREA") {
+        Editor.ajustarTexto(sheet, campos);
+        ajustarEscala();
+      }
     };
     actualizarCondicionales();
     sheet.classList.toggle("solo-lectura", soloLectura());
@@ -893,8 +958,9 @@ const App = (() => {
   }
 
   // ---------- Fotos (subir o tomar con la cámara) para atenciones APH ----------
-  function initFotos(box, valor) {
+  function initFotos(box, valor, campo, actualizar) {
     box._fotos = Array.isArray(valor) ? valor.slice() : [];
+    if (campo.fotoTamano) box.style.setProperty("--foto-tamano", Math.max(48, Math.min(768, campo.fotoTamano)) + "px");
     const grid = box.querySelector(".fotos-grid");
     const inpCamara = box.querySelector(".inp-foto-camara");
     const inpArchivo = box.querySelector(".inp-foto-archivo");
@@ -905,6 +971,7 @@ const App = (() => {
         `<img src="${f}" alt="Foto ${i + 1}" />` +
         `<button type="button" class="foto-borrar" data-i="${i}" title="Eliminar foto">✕</button>` +
         `</div>`).join("");
+      actualizar();
     }
 
     function agregarArchivos(files) {
@@ -968,16 +1035,27 @@ const App = (() => {
 
   // ---------- CRUD de historias ----------
   async function cargarHistorias() {
-    if (!puede("historias_pdf")) {
-      historias = [];
-      renderLista();
+    const filtro = $("#buscador").value.trim();
+    const version = ++versionBusquedaHistorias;
+    historias = [];
+    renderLista(true);
+    if (!filtro || !puede("historias_pdf")) return;
+    if (/[%_*\\]/.test(filtro)) {
+      $("#estadoHistorias").textContent = "El documento no puede contener %, _, * o \\.";
       return;
     }
-    if (!online) { renderLista(); return; }
+    if (!online) {
+      $("#estadoHistorias").textContent = "Sin conexión: no se pueden consultar historias.";
+      return;
+    }
+    $("#estadoHistorias").textContent = "Consultando historias…";
     const { data, error } = await sb.from("historias_clinicas")
       .select("id, paciente_nombre, paciente_documento, creado_en, actualizado_en")
+      .ilike("paciente_documento", `%${filtro}%`)
       .order("actualizado_en", { ascending: false });
+    if (version !== versionBusquedaHistorias) return;
     if (error) {
+      $("#estadoHistorias").textContent = "No se pudieron consultar las historias.";
       toast("Error cargando historias: " + error.message, "error");
       return;
     }
@@ -985,12 +1063,9 @@ const App = (() => {
     renderLista();
   }
 
-  function renderLista() {
-    const filtro = $("#buscador").value.trim().toLowerCase();
-    const filtradas = historias.filter(h =>
-      !filtro ||
-      (h.paciente_nombre || "").toLowerCase().includes(filtro) ||
-      (h.paciente_documento || "").toLowerCase().includes(filtro));
+  function renderLista(consultando = false) {
+    const filtro = $("#buscador").value.trim();
+    const filtradas = filtro ? historias : [];
 
     const tbody = $("#tablaHistorias tbody");
     tbody.innerHTML = filtradas.map(h => `
@@ -1004,7 +1079,8 @@ const App = (() => {
           ${esAdmin() ? `<button class="btn small danger" onclick="App.eliminarHistoria('${h.id}')">Eliminar</button>` : ""}
         </td>
       </tr>`).join("");
-    $("#listaVacia").classList.toggle("hidden", filtradas.length > 0);
+    $("#listaVacia").classList.toggle("hidden", consultando || !filtro || filtradas.length > 0);
+    $("#estadoHistorias").textContent = filtro ? "" : "Escribe un documento para consultar historias.";
   }
 
   const fecha = iso => iso ? new Date(iso).toLocaleString("es-CO", { dateStyle: "medium", timeStyle: "short" }) : "—";
@@ -1227,8 +1303,8 @@ const App = (() => {
       if (guardado.error) throw new Error("No se pudo verificar el diseño: " + guardado.error.message);
       const layout = guardado.data?.layout || (formato.id === "informe_principal"
         ? { campos: Informes.predeterminado(), portada: Portada.predeterminada() } : null);
-      if (!layout || JSON.stringify(jsonOrdenado([formato.campos, formato.portada || Portada.predeterminada()])) !==
-          JSON.stringify(jsonOrdenado([layout.campos, layout.portada || Portada.predeterminada()])))
+      if (!layout || JSON.stringify(jsonOrdenado([formato.campos, formato.portada || Portada.predeterminada(), formato.secciones || []])) !==
+          JSON.stringify(jsonOrdenado([layout.campos, layout.portada || Portada.predeterminada(), layout.secciones || []])))
         throw new Error("El diseño tiene cambios sin guardar o cambió en otro equipo. Guarda o recarga el diseño antes de guardar el informe.");
       const consulta = informeGuardado
         ? sb.from("informes_guardados").update(registro).eq("id", informeGuardado.id).eq("actualizado_en", informeGuardado.actualizado_en)
@@ -1254,6 +1330,7 @@ const App = (() => {
     try {
       await Informes.cargarFormatos();
       if (puedeCompletarInforme()) await listarInformesGuardados();
+      if ($("#view-informes").classList.contains("active")) Informes.render();
     }
     catch (error) {
       $("#estadoInformes").textContent = error.message;
@@ -1297,11 +1374,11 @@ const App = (() => {
       toast("Hay texto que no cabe en el diseño. Amplía esos campos antes de exportar el PDF.", "error");
       return;
     }
-    if ([...$("#informe_portada").querySelectorAll("textarea")]
+    if ([...$("#resultadoInformes").querySelectorAll(".informe-portada textarea")]
       .some(el => el.scrollHeight > el.clientHeight + 1)) {
       toast("La presentación no cabe en el diseño. Amplía el campo antes de exportar.", "error"); return;
     }
-    if ([...$("#informe_portada").querySelectorAll('input:not([type="file"])')]
+    if ([...$("#resultadoInformes").querySelectorAll('.informe-portada input:not([type="file"])')]
       .some(el => el.scrollWidth > el.clientWidth + 1)) {
       toast("Un texto de portada no cabe en el diseño. Amplía el campo antes de exportar.", "error"); return;
     }
@@ -1375,8 +1452,19 @@ const App = (() => {
       parteEditorInforme = e.target.value;
       abrirEditor();
     });
+    $("#btnNuevaSeccion").addEventListener("click", () => nuevaSeccion(false));
+    $("#btnDuplicarSeccion").addEventListener("click", () => nuevaSeccion(true));
+    $("#btnRenombrarSeccion").addEventListener("click", renombrarSeccion);
+    $("#btnEliminarSeccion").addEventListener("click", eliminarSeccion);
     $("#btnPdfInforme").addEventListener("click", pdfInforme);
-    $("#buscador").addEventListener("input", renderLista);
+    $("#buscador").addEventListener("input", () => {
+      versionBusquedaHistorias++;
+      clearTimeout(esperaBusquedaHistorias);
+      historias = [];
+      renderLista(true);
+      if ($("#buscador").value.trim())
+        esperaBusquedaHistorias = setTimeout(cargarHistorias, 300);
+    });
     $("#btnGuardarFormato").addEventListener("click", guardarFormato);
     $("#btnRestablecer").addEventListener("click", restablecerFormato);
     // Gestión de formatos

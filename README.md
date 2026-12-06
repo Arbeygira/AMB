@@ -6,7 +6,7 @@ Aplicación web de **historia clínica** con **editor visual del formato** (arra
 
 ## Funcionalidades
 
-- 📋 **Listado de historias**: búsqueda por nombre o documento. Solo administradores editan/eliminan historias guardadas; los demás las consultan en un visor PDF con descarga.
+- 📋 **Listado de historias**: escribe un documento completo o parcial para consultar; con el campo vacío no se cargan ni muestran historias. Solo administradores editan/eliminan historias guardadas; los demás las consultan en un visor PDF con descarga. Esta medida evita la visualización inicial, pero no sustituye los permisos de acceso de Supabase.
 - 📝 **Formulario de historia clínica**: datos del paciente, consulta, antecedentes, signos vitales, examen físico, diagnóstico y plan. PDF tamaño carta con fotos y firmas (`Ver PDF`). Selector de formato para elegir el diseño con el que se diligencia cada historia.
 - 🎨 **Editor de formato**: 
   - Arrastra cualquier campo con el mouse para cambiar su posición.
@@ -23,7 +23,9 @@ Aplicación web de **historia clínica** con **editor visual del formato** (arra
 - **Informes de atención**: selecciona un rango inclusivo de fechas de consulta/atención (`fecha_consulta`) para obtener una hoja por atención con paciente, fecha, resumen de motivo/enfermedad/diagnóstico/plan y fotos APH. Las historias sin fecha de consulta no se incluyen. Descarga todas las hojas en un PDF.
   - **Editar diseño** reutiliza el editor con arrastre, tamaños, logos y pie de página. En «Dato del informe» enlaza cada campo con el dato que debe mostrar; también puedes usar campos personalizados del formato clínico.
   - Crea, duplica, renombra, guarda y elimina varios diseños de informes sin modificar los formatos de historias.
-  - Si un texto no cabe, el informe avisa y bloquea la exportación para evitar recortarlo: amplía el campo en el diseño y guarda.
+  - En el editor agrega o duplica secciones «Por informe» (contenido editable una vez) o «Por atención» (se repiten para cada historia). Renómbralas, organiza sus campos y guarda el diseño; las secciones adicionales aparecen después de la portada o de cada atención, respectivamente. Los campos editables independientes se configuran con el origen «Campo editable personalizado».
+  - Los campos de texto largo crecen según su contenido y desplazan los campos situados debajo. Otros datos que no caben siguen bloqueando la exportación.
+  - Para las fotos, selecciona el campo de tipo «Fotos» en el editor y define el tamaño de cada foto; vacío conserva el tamaño automático. En historias se configura en el formato clínico y en informes, en el diseño del informe. Los logos se redimensionan con las dimensiones del campo de imagen.
   - La portada se completa desde la visualización con evento, período, presentación y firma del representante dibujada o subida. Puedes agregar campos editables personalizados.
   - En «Editar diseño → Sección → Portada» ubica los campos y agrega varios datos de tipo «Anexo de documentación». Cada campo permite subir PDF o imágenes; la primera página aparece en el campo y todos los anexos también aparecen completos en páginas adicionales legibles antes de las atenciones. Se admiten hasta 6 MB de anexos en total, 30 páginas por PDF y 50 páginas de anexos por informe.
   - El administrador y los usuarios con rol **Dueño** guardan, abren y eliminan informes compartidos; las historias no se modifican. Al abrir un informe se vuelven a consultar las atenciones actuales de su rango, por lo que su contenido puede cambiar si las historias cambian. El rol Dueño no administra usuarios ni edita diseños o historias.
@@ -101,7 +103,7 @@ Cuando quieras pasar a Hostinger, sube la página, los estilos, scripts y favico
 
 ## Validación
 
-Con Node.js, ejecuta `node --test tests/informes.test.js tests/portada.test.js tests/perfil.test.js tests/empresa.test.js` para comprobar informes, portada, perfil y configuración de empresa sin conectarse a Supabase.
+Con Node.js, ejecuta `node --test tests/*.test.js` para comprobar historias, informes, portada, perfil y configuración de empresa sin conectarse a Supabase.
 
 ## Seguridad
 
