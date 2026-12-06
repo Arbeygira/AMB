@@ -35,6 +35,12 @@ body {
 .informe-valor { flex: 1; min-height: 0; padding: 6px 8px; white-space: pre-wrap; overflow-wrap: anywhere; overflow: auto; font-size: 14px; }
 .informe-fotos { display: grid; gap: 8px; overflow: hidden; }
 .informe-fotos img { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+.portada-controles { display: flex; flex-wrap: wrap; gap: 4px; max-height: 50px; overflow: auto; font-size: 11px; }
+.portada-controles input[type="file"] { flex: 0 1 auto; width: auto; padding: 0; font-size: 11px; }
+.portada-controles button { font-size: 11px; }
+.portada-anexo { width: 100%; flex: 1; min-height: 0; object-fit: contain; }
+.portada-pagina-anexo { height: 1056px; display: flex; padding: 24px; align-items: center; justify-content: center; }
+.portada-pagina-anexo img { max-width: 100%; max-height: 100%; object-fit: contain; }
 .muted { color: var(--gris); font-size: 13px; line-height: 1.5; }
 .t-right { text-align: right; }
 

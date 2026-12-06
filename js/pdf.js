@@ -19,7 +19,7 @@ const Pdf = (() => {
           clone.closest(".view").style.display = "block";
           clone.parentElement.style.overflow = "visible";
           doc.querySelectorAll(".topbar,.login-overlay,.lightbox,dialog").forEach(el => el.remove());
-          clone.querySelectorAll(".firma-limpiar,.fotos-acciones,.foto-borrar").forEach(el => el.remove());
+          clone.querySelectorAll(".firma-limpiar,.fotos-acciones,.foto-borrar,.portada-controles").forEach(el => el.remove());
           clone.querySelectorAll("input:not([type=checkbox]),textarea,select").forEach(el => {
             const text = doc.createElement("div");
             text.className = "pdf-value";
@@ -45,6 +45,8 @@ const Pdf = (() => {
     url = URL.createObjectURL(pdf.output("blob"));
     document.getElementById("pdfFrame").src = url;
     document.getElementById("descargarPdf").href = url;
+    document.getElementById("descargarPdf").download = sheet.id === "resultadoInformes" ? "informe-atencion.pdf" : "historia-clinica.pdf";
+    document.getElementById("pdfFrame").title = sheet.id === "resultadoInformes" ? "Informe de atención en PDF" : "Historia clínica en PDF";
     document.getElementById("visorPdf").showModal();
   }
   function cerrar() {

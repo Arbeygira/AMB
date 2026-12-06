@@ -24,6 +24,9 @@ Aplicación web de **historia clínica** con **editor visual del formato** (arra
   - **Editar diseño** reutiliza el editor con arrastre, tamaños, logos y pie de página. En «Dato del informe» enlaza cada campo con el dato que debe mostrar; también puedes usar campos personalizados del formato clínico.
   - Crea, duplica, renombra, guarda y elimina varios diseños de informes sin modificar los formatos de historias.
   - Si un texto no cabe, el informe avisa y bloquea la exportación para evitar recortarlo: amplía el campo en el diseño y guarda.
+  - La portada se completa desde la visualización con evento, período, presentación y firma del representante dibujada o subida. Puedes agregar campos editables personalizados.
+  - En «Editar diseño → Sección → Portada» ubica los campos y agrega varios datos de tipo «Anexo de documentación». Cada campo permite subir PDF o imágenes; la primera página aparece en el campo y todos los anexos también aparecen completos en páginas adicionales legibles antes de las atenciones. Se admiten hasta 6 MB de anexos en total, 30 páginas por PDF y 50 páginas de anexos por informe.
+  - El administrador y los usuarios con rol **Dueño** guardan, abren y eliminan informes compartidos; las historias no se modifican. Al abrir un informe se vuelven a consultar las atenciones actuales de su rango, por lo que su contenido puede cambiar si las historias cambian. El rol Dueño no administra usuarios ni edita diseños o historias.
 - 🔐 **Inicio de sesión y roles** (Supabase Auth):
   - Solo el **administrador crea los usuarios** desde la pestaña Administración (no hay registro público).
   - Rol **admin**: gestiona formatos, configuración de la empresa y usuarios.
@@ -45,6 +48,8 @@ Aplicación web de **historia clínica** con **editor visual del formato** (arra
 5. Ejecuta [`sql/actualizacion-03.sql`](sql/actualizacion-03.sql). Esta migración restringe edición/eliminación de historias a administradores y agrega los roles configurables. No vuelvas a ejecutar migraciones anteriores después: restaurarían permisos antiguos.
 6. Despliega la función `manage-users` como se indica abajo. Después crea/elimina usuarios desde Administración. Puedes desactivar los registros públicos en Supabase Auth: la función usa la API administrativa, no `signUp`.
 7. Ejecuta [`sql/actualizacion-04.sql`](sql/actualizacion-04.sql) para habilitar informes y sus diseños. No requiere redesplegar la función. El administrador tiene acceso; para otros usuarios marca **Consultar informes** en su rol y, si corresponde, **Editar diseños de informes** (requiere consultar). Los permisos de edición/eliminación de historias no cambian.
+8. Ejecuta [`sql/actualizacion-05.sql`](sql/actualizacion-05.sql) para crear el rol Dueño y guardar informes completos. Si ya existe un rol con id `dueno`, la migración se detiene sin cambiarlo: revisa ese rol antes de continuar. El administrador asigna el nuevo rol desde Administración. Los informes guardados solo son accesibles al administrador y al Dueño.
+9. Ejecuta [`sql/actualizacion-06.sql`](sql/actualizacion-06.sql) para impedir que se elimine un diseño usado por informes guardados.
 
 ### Función de administración de usuarios (obligatoria para crear/eliminar cuentas)
 
@@ -79,6 +84,7 @@ js/config.js            → URL y clave pública de Supabase
 js/layout-default.js    → Formato por defecto de la historia clínica
 js/editor.js            → Editor drag & drop del formato
 js/informes.js          → Informes por fechas, datos y diseños independientes
+js/portada.js           → Portada editable, firma y anexos del informe
 js/pdf.js               → Visor y exportación PDF de historias e informes
 js/app.js               → Lógica principal y CRUD con Supabase
 sql/schema.sql          → Script de creación de tablas y políticas
@@ -90,7 +96,7 @@ Cuando quieras pasar a Hostinger, sube la página, los estilos, scripts y favico
 
 ## Validación
 
-Con Node.js, ejecuta `node --test tests/informes.test.js` para comprobar filtros, paginación, resumen/fotos, errores y cancelación de informes sin conectarse a Supabase.
+Con Node.js, ejecuta `node --test tests/informes.test.js tests/portada.test.js` para comprobar filtros, paginación, resumen/fotos, datos de portada, anexos, errores y cancelación sin conectarse a Supabase.
 
 ## Seguridad
 

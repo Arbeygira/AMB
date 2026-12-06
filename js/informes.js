@@ -37,7 +37,7 @@ const Informes = (() => {
     const { data, error } = await sb.from("informes_formatos").select("id, layout").order("id");
     if (actual !== consulta) return;
     if (error) throw new Error("No se pudieron cargar los diseños de informes: " + error.message + ". Verifica la actualización 04.");
-    setFormatos(data.length ? data.map(f => ({ id: f.id, nombre: f.layout.nombre, campos: f.layout.campos })) :
+    setFormatos(data.length ? data.map(f => ({ id: f.id, nombre: f.layout.nombre, campos: f.layout.campos, portada: f.layout.portada })) :
       [{ id: "informe_principal", nombre: "Informe de atención", campos: predeterminado() }]);
     cargado = true;
   }
@@ -51,6 +51,7 @@ const Informes = (() => {
     $("selInforme").replaceChildren();
     $("estadoInformes").textContent = "";
     $("btnPdfInforme").disabled = true;
+    if (typeof Portada !== "undefined") Portada.limpiar();
   }
   function fecha(valor) {
     return /^\d{4}-\d{2}-\d{2}$/.test(valor || "") ? valor.split("-").reverse().join("/") : valor || "";
@@ -108,6 +109,7 @@ const Informes = (() => {
     const formato = seleccionado();
     if (!contexto || !formato) return;
     const altura = Math.ceil(Math.max(1056, ...formato.campos.map(c => c.y + c.h + 24)) / 1056) * 1056;
+    if (typeof Portada !== "undefined") Portada.render(root, formato, render);
     registros.forEach(historia => {
       const sheet = document.createElement("section");
       sheet.id = "informe_atencion_" + historia.id;
@@ -121,7 +123,7 @@ const Informes = (() => {
       });
       root.appendChild(sheet);
     });
-    $("btnPdfInforme").disabled = !registros.length;
+    $("btnPdfInforme").disabled = !root.children.length;
     $("estadoInformes").textContent = `${registros.length} atención(es) entre ${fecha(contexto.desde)} y ${fecha(contexto.hasta)}.`;
     window.dispatchEvent(new Event("resize"));
     if ([...root.querySelectorAll(".informe-valor:not(.informe-fotos)")].some(el => el.scrollHeight > el.clientHeight + 1))
@@ -162,5 +164,6 @@ const Informes = (() => {
     $("informeHasta").value = date(hoy);
     $("selInforme").addEventListener("change", render);
   }
-  return { init, limpiar, cargarFormatos, formatos: () => formatos, setFormatos, seleccionado, predeterminado, origenes: ORIGENES, buscar, render };
+  return { init, limpiar, cargarFormatos, formatos: () => formatos, setFormatos, seleccionado, predeterminado,
+    contexto: () => contexto, origenes: ORIGENES, buscar, render };
 })();

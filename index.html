@@ -7,7 +7,7 @@
   <link rel="icon" id="favicon" href="favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=9" />
+  <link rel="stylesheet" href="css/styles.css?v=10" />
 </head>
 <body>
   <header class="topbar">
@@ -80,7 +80,7 @@
     </div>
   </main>
 
-  <!-- ============ VISTA: EDITOR DE FORMATO ============ -->
+  <!-- ============ VISTA: INFORMES ============ -->
   <main id="view-informes" class="view">
     <div class="panel">
       <div class="panel-head"><h2>Informes de atención</h2></div>
@@ -89,6 +89,18 @@
           <label>Desde <input id="informeDesde" type="date" required /></label>
           <label>Hasta <input id="informeHasta" type="date" required /></label>
           <label>Diseño <select id="selInforme"></select></label>
+        </div>
+        <div id="gestionInformes" class="hidden">
+          <div class="crear-grid">
+            <label>Informe guardado <select id="selInformeGuardado"><option value="">Nuevo informe</option></select></label>
+            <label>Nombre del informe <input id="nombreInforme" type="text" placeholder="Nombre para guardar" /></label>
+          </div>
+          <div class="toolbar-actions">
+            <button class="btn" type="button" id="btnAbrirInforme">Abrir</button>
+            <button class="btn" type="button" id="btnNuevoInforme">Nuevo</button>
+            <button class="btn primary" type="button" id="btnGuardarInforme">Guardar informe</button>
+            <button class="btn danger" type="button" id="btnEliminarInforme">Eliminar informe</button>
+          </div>
         </div>
         <div class="toolbar-actions">
           <button class="btn primary" type="submit" id="btnBuscarInforme">Generar informe</button>
@@ -110,6 +122,9 @@
       <div class="toolbar-actions">
         <label class="sel-inline">Formato
           <select id="selFormato"></select>
+        </label>
+        <label id="parteInformeWrap" class="sel-inline hidden">Sección
+          <select id="parteInforme"><option value="campos">Atención</option><option value="portada">Portada</option></select>
         </label>
         <input type="text" id="inpNombreFormato" class="inp-nombre" placeholder="Nombre del formato" title="Nombre del formato seleccionado" />
         <button class="btn" id="btnNuevoFormato" title="Crear un formato nuevo">＋ Nuevo</button>
@@ -286,11 +301,13 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
-  <script src="js/config.js?v=9"></script>
-  <script src="js/layout-default.js?v=9"></script>
-  <script src="js/editor.js?v=9"></script>
-  <script src="js/pdf.js?v=9"></script>
-  <script src="js/informes.js?v=9"></script>
-  <script src="js/app.js?v=9"></script>
+  <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
+  <script src="js/config.js?v=10"></script>
+  <script src="js/layout-default.js?v=10"></script>
+  <script src="js/editor.js?v=10"></script>
+  <script src="js/pdf.js?v=10"></script>
+  <script src="js/portada.js?v=10"></script>
+  <script src="js/informes.js?v=10"></script>
+  <script src="js/app.js?v=10"></script>
 </body>
 </html>
