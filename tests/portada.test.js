@@ -61,7 +61,12 @@ test("guarda los campos editables personalizados sin alterar los datos de las hi
   extra.value = "Observación de prueba"; extra.eventos.input();
   assert.equal(portada.obtener().evento, "Evento de prueba");
   assert.equal(portada.obtener().campos.extra, "Observación de prueba");
-  assert.throws(() => portada.validar({ portada: [formato.portada[0]] }), /campos personalizados/);
+  const modificado = { portada: [formato.portada[0]] };
+  portada.validar(modificado);
+  assert.equal(portada.recuperados(modificado)[0].label, "Observación");
+  const recuperada = new Elemento("root");
+  portada.render(recuperada, modificado, () => {});
+  assert.equal(recuperada.children[1].children[1].children[1].value, "Observación de prueba");
   portada.validar(formato);
 });
 
@@ -79,7 +84,7 @@ test("muestra datos de empresa en la portada sin guardarlos como datos del infor
   assert.equal(sinDatos.children[0].children[0].children[1].dataset.empresaNoDisponible, "true");
 });
 
-test("restaura todas las páginas PDF y rechaza anexos sin posición en el diseño", async () => {
+test("restaura todas las páginas PDF y recupera anexos sin posición en el diseño", async () => {
   const { portada, Elemento, opciones } = entorno();
   const anexo = { id: "archivo", nombre: "documento.pdf", tipo: "application/pdf", data: "data:application/pdf;base64,JVBERg==" };
   await portada.cargar({ anexos: { documentos: [anexo] } });
@@ -90,7 +95,10 @@ test("restaura todas las páginas PDF y rechaza anexos sin posición en el dise�
   portada.render(root, formato, () => {});
   assert.equal(root.children.length, 4);
   assert.equal(opciones().isEvalSupported, false);
-  assert.throws(() => portada.validar({ portada: [] }), /anexos/);
+  portada.validar({ portada: [] });
+  const recuperado = new Elemento("root");
+  portada.render(recuperado, { portada: [] }, () => {});
+  assert.equal(recuperado.children.length, 5);
   portada.validar(formato);
   portada.limpiar();
   assert.deepEqual(Object.keys(portada.obtener().anexos), []);
@@ -110,5 +118,88 @@ test("las secciones adicionales por informe conservan y validan sus campos propi
   input.eventos.input();
   assert.equal(portada.obtener().campos.observacion, "Dato independiente");
   portada.validar(formato);
-  assert.throws(() => portada.validar({ portada: [] }), /campos personalizados/);
+  portada.validar({ portada: [] });
+  assert.equal(portada.recuperados({ portada: [] })[0].label, "Observación");
+});
+
+test("recupera datos de portada al cambiar el diseño y los conserva al reabrir", async () => {
+  const { portada, Elemento } = entorno();
+  await portada.cargar({ evento: "Evento anterior", presentacion: "Texto anterior",
+    campos: { observacion: "Dato guardado" }, etiquetas: { observacion: "Observación" } });
+  const formato = { portada: [] };
+  portada.validar(formato);
+  const root = new Elemento("root");
+  portada.render(root, formato, () => {});
+  const campos = root.children[1].children.slice(1);
+  assert.deepEqual(campos.map(c => c.children[1].value), ["Evento anterior", "Texto anterior", "Dato guardado"]);
+  const datos = portada.obtener();
+  portada.limpiar();
+  await portada.cargar(datos);
+  portada.validar(formato);
+  assert.equal(portada.obtener().campos.observacion, "Dato guardado");
+});
+
+test("los campos normales y personalizados de portada se editan por separado", async () => {
+  const { portada, Elemento } = entorno();
+  portada.configurar(true, () => {});
+  const formato = { portada: [
+    { id: "uno", type: "text", label: "Nombre", x: 0, y: 0, w: 200, h: 56 },
+    { id: "dos", type: "textarea", origen: "personalizado", label: "Detalle", x: 0, y: 80, w: 200, h: 80 }
+  ] };
+  const root = new Elemento("root");
+  portada.render(root, formato, () => {});
+  const uno = root.children[0].children[0].children[1];
+  const dos = root.children[0].children[1].children[1];
+  uno.value = "Ana"; uno.eventos.input();
+  dos.value = "Dato independiente"; dos.eventos.input();
+  portada.validar(formato);
+  assert.equal(portada.obtener().campos.uno, "Ana");
+  assert.equal(portada.obtener().campos.dos, "Dato independiente");
+  const guardado = portada.obtener();
+  portada.limpiar();
+  await portada.cargar(guardado);
+  const reabierto = new Elemento("root");
+  portada.render(reabierto, formato, () => {});
+  assert.equal(reabierto.children[0].children[0].children[1].value, "Ana");
+  assert.equal(reabierto.children[0].children[1].children[1].value, "Dato independiente");
+});
+
+test("los campos repetidos con el mismo origen conservan valores independientes", async () => {
+  const { portada, Elemento } = entorno();
+  portada.configurar(true, () => {});
+  const primero = { id: "uno", type: "text", origen: "evento", label: "Evento", x: 0, y: 0, w: 200, h: 56 };
+  const segundo = { id: "dos", type: "text", origen: "evento", label: "Otro dato", x: 0, y: 80, w: 200, h: 56 };
+  const formato = { portada: [primero, segundo] };
+  const root = new Elemento("root");
+  portada.render(root, formato, () => {});
+  const a = root.children[0].children[0].children[1];
+  const b = root.children[0].children[1].children[1];
+  a.value = "Primer valor"; a.eventos.input();
+  b.value = "Segundo valor"; b.eventos.input();
+  portada.validar(formato);
+  const guardado = portada.obtener();
+  portada.limpiar();
+  await portada.cargar(guardado);
+  const reabierto = new Elemento("root");
+  portada.render(reabierto, formato, () => {});
+  assert.equal(reabierto.children[0].children[0].children[1].value, "Primer valor");
+  assert.equal(reabierto.children[0].children[1].children[1].value, "Segundo valor");
+  const sinPrimero = { portada: [segundo] };
+  portada.validar(sinPrimero);
+  const recuperado = new Elemento("root");
+  portada.render(recuperado, sinPrimero, () => {});
+  assert.equal(recuperado.children[0].children[0].children[1].value, "Segundo valor");
+  assert.equal(recuperado.children[1].children[1].children[1].value, "Primer valor");
+});
+
+test("recupera un valor cuando cambia el tipo de su campo", async () => {
+  const { portada, Elemento } = entorno();
+  await portada.cargar({ campos: { dato: "Texto anterior" }, etiquetas: { dato: "Dato" } });
+  const formato = { portada: [{ id: "dato", type: "checkbox", label: "Dato", x: 0, y: 0, w: 200, h: 56 }] };
+  const root = new Elemento("root");
+  portada.render(root, formato, () => {});
+  portada.validar(formato);
+  assert.equal(root.children[0].children.length, 0);
+  assert.equal(root.children[1].children[1].children[1].value, "Texto anterior");
+  assert.equal(portada.obtener().campos.dato, "Texto anterior");
 });

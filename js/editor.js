@@ -284,7 +284,7 @@ const Editor = (() => {
   function cargar(datos, fuentes = null) {
     origenes = fuentes;
     document.getElementById("propOrigenWrap").classList.toggle("hidden", !origenes);
-    document.getElementById("propOrigen").innerHTML = '<option value="">Campo normal / texto fijo</option>' +
+    document.getElementById("propOrigen").innerHTML = '<option value="">Campo manual / contenido fijo (sin origen)</option>' +
       Object.entries(origenes || {}).map(([id, label]) => `<option value="${esc(id)}">${esc(label)}</option>`).join("");
     layout = JSON.parse(JSON.stringify(datos && (datos.length || origenes) ? datos : LAYOUT_DEFAULT));
     seleccionado = null;

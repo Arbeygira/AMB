@@ -18,7 +18,8 @@ const Personal = (() => {
   function comprobar(valor, plantillas) {
     if (valor === undefined) valor = [];
     if (!Array.isArray(valor) || valor.some(p => !p || typeof p.id !== "string" ||
-        typeof p.seccion !== "string" || !p.campos || typeof p.campos !== "object" || Array.isArray(p.campos)) ||
+        typeof p.seccion !== "string" || !p.campos || typeof p.campos !== "object" || Array.isArray(p.campos) ||
+        (p.etiquetas !== undefined && (!p.etiquetas || typeof p.etiquetas !== "object" || Array.isArray(p.etiquetas)))) ||
         new Set(valor.map(p => p.id)).size !== valor.length)
       throw new Error("Los datos guardados del personal tienen un formato inválido.");
     if (plantillas !== undefined && (!Array.isArray(plantillas) || plantillas.some(id => typeof id !== "string")))
@@ -48,23 +49,56 @@ const Personal = (() => {
   }
   function validar(formato) {
     for (const persona of personas) {
-      const seccion = secciones(formato).find(s => s.id === persona.seccion);
-      if (!seccion) throw new Error("Hay personal cuya plantilla no aparece en este diseño. Restáurala antes de guardar o exportar.");
-      const campos = new Map(seccion.campos.map(c => [c.id, c]));
-      for (const [id, valor] of Object.entries(persona.campos)) {
-        const campo = campos.get(id);
-        if (!campo || Empresa.esOrigen(campo.origen) || ["title", "image", "label"].includes(campo.type))
-          throw new Error("Hay datos de personal sin campo editable en el diseño. Restáuralo antes de guardar o exportar.");
-        if (campo.type === "foto" && (!Array.isArray(valor) || valor.some(f => !imagenValida(f))))
-          throw new Error("Hay fotos de personal inválidas o un campo cuyo tipo cambió.");
-        if (campo.type === "firma" && (typeof valor !== "string" || (valor && !imagenValida(valor))))
-          throw new Error("Hay una firma de personal inválida o un campo cuyo tipo cambió.");
-        if (campo.type === "checkbox" && typeof valor !== "boolean")
-          throw new Error("Cambió el tipo de un campo de personal con datos guardados.");
-        if (!["foto", "firma", "checkbox"].includes(campo.type) && typeof valor !== "string")
-          throw new Error("Cambió el tipo de un campo de personal con datos guardados.");
+      for (const valor of Object.values(persona.campos)) {
+        if (Array.isArray(valor)) {
+          if (valor.some(f => !imagenValida(f))) throw new Error("Hay fotos de personal inválidas.");
+        } else if (typeof valor !== "string" && typeof valor !== "boolean") {
+          throw new Error("Hay datos de personal con un formato inválido.");
+        }
       }
     }
+  }
+  function estructura(persona, formato) {
+    const seccion = secciones(formato).find(s => s.id === persona.seccion);
+    const originales = seccion?.campos || [];
+    const perdidos = [];
+    const incompatibles = new Set();
+    Object.entries(persona.campos).forEach(([id, valor]) => {
+      const campo = originales.find(c => c.id === id);
+      const compatible = campo && !Empresa.esOrigen(campo.origen) &&
+        (campo.type === "foto" ? Array.isArray(valor) :
+          campo.type === "firma" ? typeof valor === "string" && (!valor || imagenValida(valor)) :
+          campo.type === "checkbox" ? typeof valor === "boolean" :
+          campo.type === "select" ? typeof valor === "string" && (!valor || (campo.options || []).includes(valor)) :
+          campo.type === "date" ? typeof valor === "string" && (!valor ||
+            (/^\d{4}-\d{2}-\d{2}$/.test(valor) && Number.isFinite(Date.parse(valor)) &&
+              new Date(valor).toISOString().slice(0, 10) === valor)) :
+          campo.type === "number" ? typeof valor === "string" && (!valor ||
+            /^-?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(valor)) :
+          ["text", "textarea"].includes(campo.type) && typeof valor === "string");
+      if (compatible) return;
+      if (campo) incompatibles.add(id);
+      if (valor === "" || (Array.isArray(valor) && !valor.length)) return;
+      const type = Array.isArray(valor) ? "foto" : typeof valor === "boolean" ? "checkbox" :
+        imagenValida(valor) ? "firma" : "textarea";
+      perdidos.push({ id, type, label: persona.etiquetas?.[id] || campo?.label || "Campo " + id });
+    });
+    const campos = originales.filter(c => !incompatibles.has(c.id));
+    if (!seccion || perdidos.length) {
+      let y = Math.max(24, ...campos.map(c => c.y + c.h + 16));
+      campos.push({ id: "__titulo_personal_recuperado", type: "title",
+        label: "Información de personal fuera del diseño", x: 24, y, w: 768, h: 40 });
+      y += 56;
+      perdidos.forEach(c => {
+        const h = c.type === "foto" ? 360 : c.type === "firma" ? 144 : c.type === "checkbox" ? 56 : 120;
+        campos.push({ ...c, x: 24, y, w: 768, h });
+        y += h + 16;
+      });
+    }
+    return { campos, recuperados: !seccion || perdidos.length > 0 };
+  }
+  function recuperados(formato) {
+    return personas.filter(persona => estructura(persona, formato).recuperados).length;
   }
   function controles(formato, activo, actualizar) {
     const panel = document.getElementById("gestionPersonal");
@@ -129,6 +163,7 @@ const Personal = (() => {
       e.preventDefault(); canvas.setPointerCapture(e.pointerId); dibujando = true;
       const [x, y] = pos(e); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 0.1, y); ctx.stroke();
       persona.campos[campo.id] = canvas.toDataURL("image/png");
+      (persona.etiquetas ||= {})[campo.id] = campo.label;
     });
     canvas.addEventListener("pointermove", e => {
       if (!dibujando) return;
@@ -187,6 +222,7 @@ const Personal = (() => {
         })));
         if (actual !== revision || !personas.includes(persona)) return;
         persona.campos[campo.id] = (persona.campos[campo.id] || []).concat(nuevas);
+        (persona.etiquetas ||= {})[campo.id] = campo.label;
         actualizar();
       } catch (error) { if (actual === revision) avisar(error.message, "error"); }
       finally { pendientes--; }
@@ -197,13 +233,12 @@ const Personal = (() => {
   function render(root, formato, empresa, actualizar) {
     firmas = [];
     personas.forEach(persona => {
-      const seccion = secciones(formato).find(s => s.id === persona.seccion);
-      if (!seccion) return;
+      const { campos } = estructura(persona, formato);
       const sheet = document.createElement("section");
       sheet.id = "informe_personal_" + persona.id;
       sheet.className = "sheet informe-hoja informe-portada";
       const divs = {};
-      seccion.campos.forEach(campo => {
+      campos.forEach(campo => {
         const div = document.createElement("div");
         div.className = "campo tipo-" + (Empresa.esOrigen(campo.origen) ? "text" : campo.type);
         div.dataset.campoLayout = campo.id;
@@ -219,15 +254,15 @@ const Personal = (() => {
       });
       root.appendChild(sheet);
       function ajustar() {
-        Editor.ajustarTexto(sheet, seccion.campos);
+        Editor.ajustarTexto(sheet, campos);
         window.dispatchEvent(new Event("resize"));
       }
       function condiciones() {
-        seccion.campos.forEach(c => {
+        campos.forEach(c => {
           if (c.visible_si) divs[c.id].style.display = persona.campos[c.visible_si] ? "" : "none";
         });
       }
-      seccion.campos.forEach(campo => {
+      campos.forEach(campo => {
         const div = divs[campo.id];
         const input = div.querySelector("[data-campo]");
         if (!input) return;
@@ -239,6 +274,7 @@ const Personal = (() => {
           input.disabled = !editable;
           input.addEventListener("input", () => {
             persona.campos[campo.id] = campo.type === "checkbox" ? input.checked : input.value;
+            (persona.etiquetas ||= {})[campo.id] = campo.label;
             condiciones(); ajustar();
           });
         }
@@ -250,6 +286,6 @@ const Personal = (() => {
     const error = (await Promise.all(firmas)).find(valor => valor instanceof Error);
     if (error) throw error;
   }
-  return { configurar, limpiar, obtener, obtenerInicializadas, comprobar, cargar, agregar, eliminar, inicializar, validar, controles, render,
+  return { configurar, limpiar, obtener, obtenerInicializadas, comprobar, cargar, agregar, eliminar, inicializar, validar, recuperados, controles, render,
     ocupada: () => pendientes > 0, esperarFirmas };
 })();

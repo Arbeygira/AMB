@@ -14,7 +14,7 @@ const Portada = (() => {
     { id: "anexo_1", type: "foto", origen: "anexo", label: "Anexo de documentación", x: 24, y: 624, w: 768, h: 360 }
   ];
   const limite = 6 * 1024 * 1024;
-  let datos = { evento: "", periodo: "", presentacion: "", firma_representante: "", anexos: {}, campos: {} };
+  let datos = { evento: "", periodo: "", presentacion: "", firma_representante: "", anexos: {}, campos: {}, etiquetas: {} };
   let vistas = new Map();
   let revision = 0;
   let pendientes = 0;
@@ -28,7 +28,7 @@ const Portada = (() => {
   function obtener() { return copia(datos); }
   function limpiar() {
     revision++;
-    datos = { evento: "", periodo: "", presentacion: "", firma_representante: "", anexos: {}, campos: {} };
+    datos = { evento: "", periodo: "", presentacion: "", firma_representante: "", anexos: {}, campos: {}, etiquetas: {} };
     vistas = new Map();
     cargasFirma = [];
   }
@@ -80,7 +80,8 @@ const Portada = (() => {
   async function cargar(valor) {
     const actual = ++revision;
     const siguiente = { evento: "", periodo: "", presentacion: "", firma_representante: "",
-      ...copia(valor || {}), anexos: copia(valor?.anexos || {}), campos: copia(valor?.campos || {}) };
+      ...copia(valor || {}), anexos: copia(valor?.anexos || {}), campos: copia(valor?.campos || {}),
+      etiquetas: copia(valor?.etiquetas || {}) };
     if (siguiente.firma_representante &&
         !/^data:image\/(?:png|jpeg|webp);base64,/.test(siguiente.firma_representante))
       throw new Error("La firma guardada no es una imagen válida.");
@@ -129,24 +130,98 @@ const Portada = (() => {
     finally { pendientes--; }
   }
 
-  function campoPortada(campo, continuaciones, actualizar, empresa) {
+  const esManual = campo => campo.origen === "personalizado" ||
+    (!campo.origen && ["text", "textarea", "date", "number", "select", "checkbox"].includes(campo.type));
+  const tipoCompatible = (campo, valor) => valor === undefined ||
+    (campo.type === "checkbox" ? typeof valor === "boolean" : typeof valor === "string");
+  const camposDiseño = formato => (formato.portada || predeterminada()).concat(
+    ...(formato.secciones || []).filter(s => s.tipo === "portada").map(s => s.campos));
+  function manualesRepetidos(campos) {
+    const resultado = new Set();
+    ["evento", "periodo", "presentacion"].forEach(origen => {
+      const lista = campos.filter(c => c.origen === origen);
+      const principal = lista.find(c => !Object.prototype.hasOwnProperty.call(datos.campos, c.id));
+      lista.filter(c => c !== principal).forEach(c => resultado.add(c.id));
+    });
+    return resultado;
+  }
+
+  function recuperados(formato) {
+    const campos = camposDiseño(formato);
+    const repetidos = manualesRepetidos(campos);
+    const origenes = new Set(campos.filter(c => !repetidos.has(c.id)).map(c => c.origen));
+    const manuales = new Set(campos.filter(c => (esManual(c) || repetidos.has(c.id)) &&
+      tipoCompatible(c, datos.campos[c.id])).map(c => c.id));
+    const anexos = new Set(campos.filter(c => c.origen === "anexo").map(c => c.id));
+    const faltantes = [];
+    ["evento", "periodo", "presentacion", "firma_representante"].forEach(origen => {
+      if (datos[origen] && !origenes.has(origen))
+        faltantes.push({ id: "__recuperado_" + origen, origen, label: ORIGENES[origen],
+          type: origen === "firma_representante" ? "firma" : "textarea" });
+    });
+    Object.entries(datos.campos).forEach(([id, valor]) => {
+      if ((valor || typeof valor === "boolean") && !manuales.has(id))
+        faltantes.push({ id, origen: "personalizado", label: datos.etiquetas[id] || "Campo " + id,
+          type: typeof valor === "boolean" ? "checkbox" : "textarea" });
+    });
+    Object.entries(datos.anexos).forEach(([id, archivos]) => {
+      if (archivos.length && !anexos.has(id))
+        faltantes.push({ id, origen: "anexo", label: datos.etiquetas[id] || "Anexo " + id, type: "foto" });
+    });
+    let y = 80;
+    return faltantes.map(campo => {
+      const h = campo.type === "foto" ? 360 : campo.type === "firma" ? 144 : campo.type === "checkbox" ? 56 : 120;
+      const resultado = { ...campo, x: 24, y, w: 768, h };
+      y += h + 16;
+      return resultado;
+    });
+  }
+
+  function campoPortada(campo, continuaciones, actualizar, empresa, repetidos) {
     const div = document.createElement("div");
     div.className = "campo tipo-" + (Empresa.esOrigen(campo.origen) ? "text" : campo.type);
     div.dataset.campoLayout = campo.id;
     Object.assign(div.style, { left: campo.x + "px", top: campo.y + "px", width: campo.w + "px", height: campo.h + "px" });
-    if (!campo.origen) { div.innerHTML = Editor.contenidoCampo(campo, true); return div; }
+    if (!campo.origen && !esManual(campo)) { div.innerHTML = Editor.contenidoCampo(campo, true); return div; }
     const label = document.createElement("label");
     label.textContent = campo.label;
     div.appendChild(label);
     if (Empresa.esOrigen(campo.origen)) {
       div.appendChild(Empresa.contenido(empresa?.[campo.origen]));
-    } else if (["evento", "periodo", "presentacion", "personalizado"].includes(campo.origen)) {
-      const el = document.createElement(campo.origen === "presentacion" || campo.type === "textarea" ? "textarea" : "input");
+    } else if (esManual(campo) || ["evento", "periodo", "presentacion"].includes(campo.origen)) {
+      const manual = esManual(campo) || repetidos.has(campo.id);
+      const tipo = campo.origen === "presentacion" ? "textarea" : campo.type;
+      const el = document.createElement(tipo === "textarea" ? "textarea" : tipo === "select" ? "select" : "input");
+      if (tipo === "select") {
+        const vacia = document.createElement("option"); vacia.value = ""; el.appendChild(vacia);
+        (campo.options || []).forEach(opcion => {
+          const item = document.createElement("option"); item.value = opcion; item.textContent = opcion; el.appendChild(item);
+        });
+      } else if (["date", "number", "checkbox"].includes(tipo)) el.type = tipo;
       el.setAttribute("aria-label", campo.label);
-      el.value = campo.origen === "personalizado" ? (datos.campos[campo.id] || "") : (datos[campo.origen] || "");
+      const valor = manual
+        ? (datos.campos[campo.id] ?? (repetidos.has(campo.id) ? datos[campo.origen] : ""))
+        : datos[campo.origen];
+      if (tipo === "select" && valor && !(campo.options || []).includes(valor)) {
+        const anterior = document.createElement("option");
+        anterior.value = valor; anterior.textContent = valor + " (valor guardado)";
+        el.appendChild(anterior);
+      }
+      if (["date", "number"].includes(tipo) && valor) {
+        el.value = valor;
+        if (el.value !== String(valor)) {
+          el.type = "text";
+          el.title = "El valor guardado no corresponde al tipo actual del campo.";
+        }
+      }
+      if (tipo === "checkbox") el.checked = !!valor;
+      else el.value = valor ?? "";
       el.disabled = !editable;
       el.addEventListener("input", () => {
-        if (campo.origen === "personalizado") datos.campos[campo.id] = el.value;
+        if (manual) {
+          datos.campos[campo.id] = tipo === "checkbox" ? el.checked : el.value;
+          datos.etiquetas[campo.id] = campo.label;
+        }
         else datos[campo.origen] = el.value;
         if (el.tagName === "TEXTAREA") {
           const sheet = div.parentElement;
@@ -241,7 +316,7 @@ const Portada = (() => {
         const subir = document.createElement("input");
         subir.type = "file"; subir.multiple = true; subir.accept = "application/pdf,image/png,image/jpeg,image/webp";
         subir.setAttribute("aria-label", "Subir " + campo.label);
-        subir.addEventListener("change", () => adjuntar(campo, [...subir.files], actualizar));
+        subir.addEventListener("change", () => { datos.etiquetas[campo.id] = campo.label; adjuntar(campo, [...subir.files], actualizar); });
         controles.appendChild(subir);
         archivos.forEach(archivo => {
           const borrar = document.createElement("button");
@@ -261,8 +336,18 @@ const Portada = (() => {
   function render(root, formato, actualizar, empresa) {
     cargasFirma = [];
     const continuaciones = [];
+    const configurados = camposDiseño(formato);
+    const repetidos = manualesRepetidos(configurados);
+    const incompatibles = new Set(configurados.filter(c => (esManual(c) || repetidos.has(c.id)) &&
+      !tipoCompatible(c, datos.campos[c.id])).map(c => c.id));
     const secciones = [{ id: "principal", campos: formato.portada || predeterminada() },
-      ...(formato.secciones || []).filter(s => s.tipo === "portada")];
+      ...(formato.secciones || []).filter(s => s.tipo === "portada")]
+      .map(s => ({ ...s, campos: s.campos.filter(c => !incompatibles.has(c.id)) }));
+    const pendientes = recuperados(formato);
+    if (pendientes.length) secciones.push({ id: "recuperada", campos: [
+      { id: "__titulo_recuperados", type: "title", label: "Información de portada fuera del diseño", x: 24, y: 24, w: 768, h: 40 },
+      ...pendientes
+    ] });
     secciones.forEach(seccion => {
       const sheet = document.createElement("section");
       sheet.id = seccion.id === "principal" ? "informe_portada" : "informe_portada_" + seccion.id;
@@ -270,7 +355,7 @@ const Portada = (() => {
       sheet._campos = seccion.campos;
       sheet.style.height = Math.ceil(Math.max(1056, ...seccion.campos.map(c => c.y + c.h + 24)) / 1056) * 1056 + "px";
       [...seccion.campos].sort((a, b) => a.y - b.y || a.x - b.x)
-        .forEach(campo => sheet.appendChild(campoPortada(campo, continuaciones, actualizar, empresa)));
+        .forEach(campo => sheet.appendChild(campoPortada(campo, continuaciones, actualizar, empresa, repetidos)));
       root.appendChild(sheet);
       Editor.ajustarTexto(sheet, seccion.campos);
     });
@@ -287,18 +372,19 @@ const Portada = (() => {
     if (error) throw error;
   }
   function validar(formato) {
-    const campos = (formato.portada || predeterminada()).concat(
-      ...(formato.secciones || []).filter(s => s.tipo === "portada").map(s => s.campos));
-    const origenes = new Set(campos.map(c => c.origen));
+    const configurados = camposDiseño(formato);
+    const repetidos = manualesRepetidos(configurados);
+    const campos = configurados.concat(recuperados(formato));
+    const origenes = new Set(campos.filter(c => !repetidos.has(c.id)).map(c => c.origen));
     if (["evento", "periodo", "presentacion", "firma_representante"].some(id => datos[id] && !origenes.has(id)))
       throw new Error("Hay información de portada que no aparece en este diseño. Restablece sus campos antes de exportar.");
     const ids = new Set(campos.filter(c => c.origen === "anexo").map(c => c.id));
     if (Object.entries(datos.anexos).some(([id, archivos]) => archivos.length && !ids.has(id)))
       throw new Error("Hay anexos que no tienen un campo en este diseño. Restablece el campo de anexo antes de exportar.");
-    const personalizados = new Set(campos.filter(c => c.origen === "personalizado").map(c => c.id));
+    const personalizados = new Set(campos.filter(c => esManual(c) || repetidos.has(c.id)).map(c => c.id));
     if (Object.entries(datos.campos).some(([id, valor]) => valor && !personalizados.has(id)))
       throw new Error("Hay campos personalizados que no aparecen en este diseño. Restáuralos antes de exportar.");
   }
-  return { configurar, obtener, limpiar, cargar, render, predeterminada, origenes: ORIGENES,
+  return { configurar, obtener, limpiar, cargar, render, predeterminada, origenes: ORIGENES, recuperados,
     ocupada: () => pendientes > 0, esperarFirma, validar };
 })();

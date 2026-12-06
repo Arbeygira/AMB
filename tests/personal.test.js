@@ -46,12 +46,19 @@ test("mantiene copias independientes y restaura datos, firmas y fotos", () => {
   assert.equal(personal.obtener().length, 0);
 });
 
-test("evita guardar datos huérfanos o imágenes inválidas sin descartarlos", () => {
+test("recupera datos fuera del diseño y rechaza imágenes inválidas sin descartarlos", () => {
   const personal = entorno();
   personal.cargar([{ id: "1", seccion: "equipo", campos: { nombre: "Ana", fotos: [png] } }]);
-  assert.throws(() => personal.validar({ secciones: [] }), /plantilla no aparece/);
-  assert.throws(() => personal.validar({ secciones: [{ ...plantilla, campos: [] }] }), /sin campo editable/);
+  personal.validar({ secciones: [] });
+  assert.equal(personal.recuperados({ secciones: [] }), 1);
+  const sinCampos = { secciones: [{ ...plantilla, campos: [] }] };
+  personal.validar(sinCampos);
+  assert.equal(personal.recuperados(sinCampos), 1);
   assert.equal(personal.obtener()[0].campos.nombre, "Ana");
+  personal.cargar([{ id: "1", seccion: "equipo", campos: { nombre: "Ana" } }]);
+  const cambioTipo = { secciones: [{ ...plantilla, campos: [{ id: "nombre", type: "select", options: ["Luis"] }] }] };
+  personal.validar(cambioTipo);
+  assert.equal(personal.recuperados(cambioTipo), 1);
   personal.cargar([{ id: "2", seccion: "equipo", campos: { fotos: ["no es imagen"] } }]);
   assert.throws(() => personal.validar(formato), /fotos de personal inválidas/);
   assert.throws(() => personal.cargar([{ id: "1", seccion: "equipo", campos: {} }, { id: "1", seccion: "equipo", campos: {} }]), /formato inválido/);
@@ -138,7 +145,7 @@ test("copia una sección clínica como plantilla manual sin alterar la original"
 
 test("guarda y abre el personal junto con el informe sin modificar historias", async () => {
   const personal = entorno();
-  personal.cargar([{ id: "1", seccion: "equipo", campos: { nombre: "Ana", firma: png, fotos: [png] } }]);
+  personal.cargar([{ id: "1", seccion: "equipo", campos: { nombre: "Ana", firma: png, fotos: [png], extra: "Dato anterior" } }]);
   const diseño = { id: "diseno", nombre: "Diseño", campos: [], portada: [], secciones: [plantilla] };
   const elementos = {};
   const elemento = selector => elementos[selector] ||= {
@@ -156,10 +163,11 @@ test("guarda y abre el personal junto con el informe sin modificar historias", a
     cargarFormatos: async () => {}, buscar: async () => {},
     predeterminado: () => []
   };
-  const portada = {
-    ocupada: () => false, validar() {}, obtener: () => ({ evento: "Evento" }),
-    predeterminada: () => [], cargar: async datos => { assert.equal(datos.evento, "Evento"); return true; }
-  };
+  const portadaContext = vm.createContext({});
+  for (const archivo of ["empresa.js", "portada.js"])
+    vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "js", archivo), "utf8"), portadaContext);
+  const portada = vm.runInContext("Portada", portadaContext);
+  await portada.cargar({ evento: "Evento" });
   const sb = { from(tabla) {
     if (tabla === "informes_formatos") return {
       select() { return this; }, eq() { return this; },
@@ -192,6 +200,8 @@ test("guarda y abre el personal junto con el informe sin modificar historias", a
   await app.guardarInformeCompleto();
   assert.equal(guardado.datos.personal[0].campos.nombre, "Ana");
   assert.equal(guardado.datos.personal[0].campos.firma, png);
+  assert.equal(guardado.datos.personal[0].campos.extra, "Dato anterior");
+  assert.equal(guardado.datos.evento, "Evento");
   assert.equal(guardado.datos.incluir_atenciones, false);
   assert.ok(guardado.datos.personal_plantillas.includes("equipo"));
   personal.limpiar();
@@ -201,6 +211,8 @@ test("guarda y abre el personal junto con el informe sin modificar historias", a
   assert.equal(elemento("#incluirAtenciones").checked, false);
   assert.equal(personal.obtener()[0].campos.nombre, "Ana");
   assert.equal(personal.obtener()[0].campos.fotos[0], png);
+  assert.equal(personal.obtener()[0].campos.extra, "Dato anterior");
+  assert.equal(portada.obtener().evento, "Evento");
   delete guardado.datos.incluir_atenciones;
   delete guardado.datos.personal_plantillas;
   elemento("#incluirAtenciones").checked = false;

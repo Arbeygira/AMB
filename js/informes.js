@@ -161,6 +161,9 @@ const Informes = (() => {
       ? `${registros.length} atención(es) entre ${fecha(contexto.desde)} y ${fecha(contexto.hasta)}.`
       : "Atenciones clínicas desactivadas para este informe.";
     if (errorPersonal) $("estadoInformes").textContent += " " + errorPersonal;
+    if ((typeof Portada !== "undefined" && Portada.recuperados(formato).length) ||
+        (typeof Personal !== "undefined" && Personal.recuperados(formato)))
+      $("estadoInformes").textContent += " Hay información fuera del diseño; aparece en secciones de recuperación y se conserva al guardar.";
     window.dispatchEvent(new Event("resize"));
     if ([...root.querySelectorAll(".informe-valor:not(.informe-fotos)")].some(el => el.scrollHeight > el.clientHeight + 1))
       $("estadoInformes").textContent += " Hay texto que no cabe: amplía los campos en el diseño antes de exportar PDF.";

@@ -688,7 +688,7 @@ const App = (() => {
     $("#tituloEditor").textContent = modoInforme ? "Editor de diseño de informes" : "Editor de formato";
     $("#parteInformeWrap").classList.toggle("hidden", !modoInforme);
     $("#accionesSeccion").classList.toggle("hidden", !modoInforme);
-    $("#avisoPersonalEditor").classList.toggle("hidden", !modoInforme || !esPersonalEditor());
+    $("#avisoPersonalEditor").classList.toggle("hidden", !modoInforme || (!esPersonalEditor() && !esPortadaEditor()));
     $("#parteInforme").innerHTML = '<option value="campos">Atención</option><option value="portada">Portada</option>' +
       (f.secciones || []).map(s => `<option value="${esc(s.id)}">${esc(s.nombre)} (${s.tipo === "personal" ? "personal editable" : s.tipo === "portada" ? "informe" : "atención clínica"})</option>`).join("");
     $("#parteInforme").value = parteEditorInforme;
