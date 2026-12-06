@@ -7,6 +7,7 @@ const Editor = (() => {
   let layout = [];          // arreglo de campos en edición
   let seleccionado = null;  // id del campo seleccionado
   let drag = null;          // estado del arrastre en curso
+  let origenes = null;
 
   const hoja = () => document.getElementById("hojaEditor");
 
@@ -177,6 +178,7 @@ const Editor = (() => {
     document.getElementById("propTipo").value = c.type;
     document.getElementById("propOpciones").value = (c.options || []).join(", ");
     document.getElementById("propTexto").value = c.text || "";
+    document.getElementById("propOrigen").value = c.origen || "";
     // Casillas disponibles para condicionar la visibilidad de este campo
     const selCond = document.getElementById("propCondicion");
     selCond.innerHTML = '<option value="">(siempre visible)</option>' +
@@ -211,6 +213,10 @@ const Editor = (() => {
         .split(",").map(s => s.trim()).filter(Boolean);
     }
     if (c.type === "label") c.text = document.getElementById("propTexto").value;
+    if (origenes) {
+      const origen = document.getElementById("propOrigen").value;
+      if (origen) c.origen = origen; else delete c.origen;
+    }
     const cond = document.getElementById("propCondicion").value;
     if (cond) c.visible_si = cond; else delete c.visible_si;
     c.x = num("propX", c.x); c.y = num("propY", c.y);
@@ -264,8 +270,12 @@ const Editor = (() => {
   }
 
   // ---------- API pública ----------
-  function cargar(datos) {
-    layout = JSON.parse(JSON.stringify(datos && datos.length ? datos : LAYOUT_DEFAULT));
+  function cargar(datos, fuentes = null) {
+    origenes = fuentes;
+    document.getElementById("propOrigenWrap").classList.toggle("hidden", !origenes);
+    document.getElementById("propOrigen").innerHTML = '<option value="">Texto/logo fijo (sin dato)</option>' +
+      Object.entries(origenes || {}).map(([id, label]) => `<option value="${esc(id)}">${esc(label)}</option>`).join("");
+    layout = JSON.parse(JSON.stringify(datos && (datos.length || origenes) ? datos : LAYOUT_DEFAULT));
     seleccionado = null;
     render();
   }
@@ -277,7 +287,7 @@ const Editor = (() => {
   function init() {
     document.getElementById("btnAgregarCampo").addEventListener("click", agregarCampo);
     document.getElementById("btnEliminarCampo").addEventListener("click", eliminarCampo);
-    ["propLabel", "propTipo", "propOpciones", "propTexto", "propCondicion", "propX", "propY", "propW", "propH"].forEach(id =>
+    ["propLabel", "propTipo", "propOpciones", "propTexto", "propCondicion", "propOrigen", "propX", "propY", "propW", "propH"].forEach(id =>
       document.getElementById(id).addEventListener("change", aplicarProps));
     // Subida de imagen para el campo seleccionado
     const inpImagen = document.getElementById("inpImagen");

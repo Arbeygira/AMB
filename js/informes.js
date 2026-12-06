@@ -1,0 +1,166 @@
+const Informes = (() => {
+  const esc = Editor.esc;
+  const $ = id => document.getElementById(id);
+  const ORIGENES = {
+    nombre: "Paciente", documento: "Documento", fecha_consulta: "Fecha de atención",
+    resumen: "Resumen de atención", fotos: "Fotos de atención", motivo: "Motivo de consulta",
+    enfermedad_actual: "Enfermedad actual", diagnostico: "Diagnóstico", plan: "Plan de manejo",
+    profesional: "Profesional", empresa: "Empresa", rango: "Rango de fechas"
+  };
+  const DEFAULT = [
+    { id: "titulo_informe", label: "INFORME DE ATENCIÓN", type: "title", x: 24, y: 24, w: 768, h: 40 },
+    { id: "empresa", label: "Empresa", type: "text", origen: "empresa", x: 24, y: 80, w: 768, h: 56 },
+    { id: "paciente", label: "Paciente", type: "text", origen: "nombre", x: 24, y: 152, w: 496, h: 56 },
+    { id: "fecha", label: "Fecha de atención", type: "text", origen: "fecha_consulta", x: 536, y: 152, w: 256, h: 56 },
+    { id: "documento", label: "Documento", type: "text", origen: "documento", x: 24, y: 224, w: 300, h: 56 },
+    { id: "rango", label: "Período del informe", type: "text", origen: "rango", x: 340, y: 224, w: 452, h: 56 },
+    { id: "resumen", label: "Resumen de la atención", type: "textarea", origen: "resumen", x: 24, y: 296, w: 768, h: 280 },
+    { id: "fotos", label: "Registro fotográfico", type: "foto", origen: "fotos", x: 24, y: 592, w: 768, h: 360 }
+  ];
+  let formatos = [];
+  let registros = [];
+  let contexto = null;
+  let cargado = false;
+  let consulta = 0;
+
+  function predeterminado() { return JSON.parse(JSON.stringify(DEFAULT)); }
+  function seleccionado() { return formatos.find(f => f.id === $("selInforme").value) || formatos[0]; }
+  function setFormatos(lista) {
+    const id = $("selInforme").value;
+    formatos = lista;
+    $("selInforme").innerHTML = formatos.map(f => `<option value="${esc(f.id)}">${esc(f.nombre)}</option>`).join("");
+    if (formatos.some(f => f.id === id)) $("selInforme").value = id;
+  }
+  async function cargarFormatos() {
+    if (cargado) return;
+    const actual = consulta;
+    const { data, error } = await sb.from("informes_formatos").select("id, layout").order("id");
+    if (actual !== consulta) return;
+    if (error) throw new Error("No se pudieron cargar los diseños de informes: " + error.message + ". Verifica la actualización 04.");
+    setFormatos(data.length ? data.map(f => ({ id: f.id, nombre: f.layout.nombre, campos: f.layout.campos })) :
+      [{ id: "informe_principal", nombre: "Informe de atención", campos: predeterminado() }]);
+    cargado = true;
+  }
+  function limpiar() {
+    consulta++;
+    cargado = false;
+    formatos = [];
+    registros = [];
+    contexto = null;
+    $("resultadoInformes").replaceChildren();
+    $("selInforme").replaceChildren();
+    $("estadoInformes").textContent = "";
+    $("btnPdfInforme").disabled = true;
+  }
+  function fecha(valor) {
+    return /^\d{4}-\d{2}-\d{2}$/.test(valor || "") ? valor.split("-").reverse().join("/") : valor || "";
+  }
+  function datosInforme(historia) {
+    const d = historia.datos || {};
+    return {
+      ...d,
+      nombre: historia.paciente_nombre || d.nombre || "",
+      documento: historia.paciente_documento || d.documento || "",
+      fecha_consulta: fecha(d.fecha_consulta),
+      empresa: contexto.empresa,
+      rango: `${fecha(contexto.desde)} - ${fecha(contexto.hasta)}`,
+      resumen: ["motivo", "enfermedad_actual", "diagnostico", "plan"]
+        .filter(k => d[k]).map(k => `${ORIGENES[k]}: ${d[k]}`).join("\n\n") || "Sin resumen registrado.",
+      fotos: Object.values(d).filter(Array.isArray).flat()
+        .filter(f => typeof f === "string" && /^data:image\/(?:png|jpeg|webp);base64,/.test(f))
+    };
+  }
+  function crearCampo(campo, datos) {
+    const div = document.createElement("div");
+    div.className = "campo tipo-" + campo.type;
+    Object.assign(div.style, { left: campo.x + "px", top: campo.y + "px", width: campo.w + "px", height: campo.h + "px" });
+    if (!campo.origen) {
+      // Titulos, logo y pie fijos utilizan el mismo renderizador que las historias.
+      div.innerHTML = Editor.contenidoCampo(campo, true);
+      div.querySelectorAll("input,select,textarea").forEach(el => { el.disabled = true; });
+      return div;
+    }
+    const label = document.createElement("label");
+    label.textContent = campo.label;
+    div.appendChild(label);
+    const valor = datos[campo.origen];
+    const contenido = document.createElement("div");
+    contenido.className = "informe-valor";
+    if (Array.isArray(valor)) {
+      contenido.classList.add("informe-fotos");
+      const columnas = Math.max(1, Math.ceil(Math.sqrt(valor.length * campo.w / Math.max(1, campo.h - 24))));
+      contenido.style.gridTemplateColumns = `repeat(${columnas}, minmax(0, 1fr))`;
+      contenido.style.gridTemplateRows = `repeat(${Math.max(1, Math.ceil(valor.length / columnas))}, minmax(0, 1fr))`;
+      if (!valor.length) contenido.textContent = "Sin fotos registradas.";
+      valor.forEach(src => {
+        const img = document.createElement("img");
+        img.src = src;
+        img.alt = "Foto de la atención";
+        contenido.appendChild(img);
+      });
+    } else contenido.textContent = typeof valor === "boolean" ? (valor ? "Sí" : "No") : String(valor ?? "");
+    div.appendChild(contenido);
+    return div;
+  }
+  function render() {
+    const root = $("resultadoInformes");
+    root.replaceChildren();
+    const formato = seleccionado();
+    if (!contexto || !formato) return;
+    const altura = Math.ceil(Math.max(1056, ...formato.campos.map(c => c.y + c.h + 24)) / 1056) * 1056;
+    registros.forEach(historia => {
+      const sheet = document.createElement("section");
+      sheet.id = "informe_atencion_" + historia.id;
+      sheet.className = "sheet informe-hoja";
+      sheet.style.height = altura + "px";
+      const datos = datosInforme(historia);
+      formato.campos.forEach(c => {
+        const condicion = formato.campos.find(f => f.id === c.visible_si);
+        if (c.visible_si && !datos[condicion?.origen]) return;
+        sheet.appendChild(crearCampo(c, datos));
+      });
+      root.appendChild(sheet);
+    });
+    $("btnPdfInforme").disabled = !registros.length;
+    $("estadoInformes").textContent = `${registros.length} atención(es) entre ${fecha(contexto.desde)} y ${fecha(contexto.hasta)}.`;
+    window.dispatchEvent(new Event("resize"));
+    if ([...root.querySelectorAll(".informe-valor:not(.informe-fotos)")].some(el => el.scrollHeight > el.clientHeight + 1))
+      $("estadoInformes").textContent += " Hay texto que no cabe: amplía los campos en el diseño antes de exportar PDF.";
+  }
+  async function buscar(empresa) {
+    const desde = $("informeDesde").value, hasta = $("informeHasta").value;
+    if (!desde || !hasta || desde > hasta) throw new Error("Selecciona un rango de fechas válido (desde no puede ser posterior a hasta).");
+    const actual = ++consulta;
+    registros = [];
+    contexto = null;
+    $("resultadoInformes").replaceChildren();
+    $("btnPdfInforme").disabled = true;
+    $("estadoInformes").textContent = "Consultando atenciones…";
+    const lista = [];
+    // PostgREST limita las respuestas: paginamos para no truncar el informe.
+    for (let inicio = 0; ; inicio += 100) {
+      const { data, error } = await sb.from("historias_clinicas")
+        .select("id, paciente_nombre, paciente_documento, datos")
+        .gte("datos->>fecha_consulta", desde).lte("datos->>fecha_consulta", hasta)
+        .order("datos->>fecha_consulta").order("id").range(inicio, inicio + 99);
+      if (actual !== consulta) return;
+      if (error) {
+        $("estadoInformes").textContent = "No se pudo generar el informe.";
+        throw new Error("Error consultando atenciones: " + error.message);
+      }
+      lista.push(...data);
+      if (data.length < 100) break;
+    }
+    registros = lista;
+    contexto = { desde, hasta, empresa };
+    render();
+  }
+  function init() {
+    const hoy = new Date();
+    const date = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    $("informeDesde").value = date(new Date(hoy.getFullYear(), hoy.getMonth(), 1));
+    $("informeHasta").value = date(hoy);
+    $("selInforme").addEventListener("change", render);
+  }
+  return { init, limpiar, cargarFormatos, formatos: () => formatos, setFormatos, seleccionado, predeterminado, origenes: ORIGENES, buscar, render };
+})();

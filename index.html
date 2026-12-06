@@ -7,7 +7,7 @@
   <link rel="icon" id="favicon" href="favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=8" />
+  <link rel="stylesheet" href="css/styles.css?v=9" />
 </head>
 <body>
   <header class="topbar">
@@ -19,6 +19,7 @@
     <nav class="tabs">
       <button class="tab active" data-view="lista">📋 Historias</button>
       <button class="tab hidden" data-view="formulario" id="tabNueva">📝 Nueva Historia</button>
+      <button class="tab hidden" data-view="informes" id="tabInformes">Informes</button>
       <button class="tab hidden" data-view="editor" id="tabEditor">🎨 Editor de Formato</button>
       <button class="tab hidden" data-view="admin" id="tabAdmin">⚙️ Administración</button>
     </nav>
@@ -80,9 +81,32 @@
   </main>
 
   <!-- ============ VISTA: EDITOR DE FORMATO ============ -->
+  <main id="view-informes" class="view">
+    <div class="panel">
+      <div class="panel-head"><h2>Informes de atención</h2></div>
+      <form class="admin-body informe-filtros" id="formInforme">
+        <div class="crear-grid">
+          <label>Desde <input id="informeDesde" type="date" required /></label>
+          <label>Hasta <input id="informeHasta" type="date" required /></label>
+          <label>Diseño <select id="selInforme"></select></label>
+        </div>
+        <div class="toolbar-actions">
+          <button class="btn primary" type="submit" id="btnBuscarInforme">Generar informe</button>
+          <button class="btn" type="button" id="btnDisenarInforme">Editar diseño</button>
+          <button class="btn" type="button" id="btnPdfInforme" disabled>Ver PDF del informe</button>
+        </div>
+        <p class="muted">Se filtra la fecha de consulta/atención del formulario (campo fecha_consulta), no la fecha de creación. Las historias sin esa fecha no se incluyen. El resumen reúne los datos registrados, sin inventar contenido clínico.</p>
+        <p id="estadoInformes" role="status"></p>
+      </form>
+    </div>
+    <div class="sheet-scroll panel-sep">
+      <div id="resultadoInformes"></div>
+    </div>
+  </main>
+
   <main id="view-editor" class="view">
     <div class="form-toolbar">
-      <h2>Editor de formato <small>— arrastra los campos con el mouse para reubicarlos</small></h2>
+      <h2><span id="tituloEditor">Editor de formato</span> <small>— arrastra los campos con el mouse para reubicarlos</small></h2>
       <div class="toolbar-actions">
         <label class="sel-inline">Formato
           <select id="selFormato"></select>
@@ -128,6 +152,9 @@
               <option value="firma">Firma (mouse / táctil / lápiz)</option>
               <option value="foto">Fotos (subir / tomar con cámara)</option>
             </select>
+          </label>
+          <label id="propOrigenWrap" class="hidden">Dato del informe
+            <select id="propOrigen"><option value="">Texto/logo fijo (sin dato)</option></select>
           </label>
           <label id="propOpcionesWrap" class="hidden">Opciones (separadas por coma)
             <input type="text" id="propOpciones" placeholder="Opción 1, Opción 2" />
@@ -215,6 +242,8 @@
         <label><input type="checkbox" id="rolPdf" /> Visualizar PDF</label>
         <label><input type="checkbox" id="rolFormatos" /> Administrar formatos</label>
         <label><input type="checkbox" id="rolEmpresa" /> Configurar empresa</label>
+        <label><input type="checkbox" id="rolInformesVer" /> Consultar informes</label>
+        <label><input type="checkbox" id="rolInformesEditar" /> Editar diseños de informes</label>
         <p class="muted">Editar/eliminar historias y gestionar usuarios/roles son facultades exclusivas del administrador.</p>
         <div class="toolbar-actions">
           <button class="btn primary" type="submit">Guardar rol</button>
@@ -257,10 +286,11 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
-  <script src="js/config.js?v=8"></script>
-  <script src="js/layout-default.js?v=8"></script>
-  <script src="js/editor.js?v=8"></script>
-  <script src="js/pdf.js?v=8"></script>
-  <script src="js/app.js?v=8"></script>
+  <script src="js/config.js?v=9"></script>
+  <script src="js/layout-default.js?v=9"></script>
+  <script src="js/editor.js?v=9"></script>
+  <script src="js/pdf.js?v=9"></script>
+  <script src="js/informes.js?v=9"></script>
+  <script src="js/app.js?v=9"></script>
 </body>
 </html>

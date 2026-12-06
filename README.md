@@ -20,11 +20,15 @@ Aplicación web de **historia clínica** con **editor visual del formato** (arra
   - 📷 **Fotos para atenciones APH**: campo tipo "Fotos" que permite **tomar foto con la cámara** (en celular/tablet) o **subir imágenes** desde el dispositivo. Galería de miniaturas con visor ampliado (clic en la foto) y borrado individual. En el formato por defecto la sección "Registro fotográfico (APH)" se despliega al marcar la casilla "¿Atención prehospitalaria (APH)?".
   - 🗂 **Varios formatos**: crea, duplica, renombra y elimina formatos; cada historia recuerda el formato con que fue creada.
 - ☁️ **Supabase**: las historias y los formatos se guardan en la nube. Si no hay conexión, los formatos usan respaldo local (localStorage).
+- **Informes de atención**: selecciona un rango inclusivo de fechas de consulta/atención (`fecha_consulta`) para obtener una hoja por atención con paciente, fecha, resumen de motivo/enfermedad/diagnóstico/plan y fotos APH. Las historias sin fecha de consulta no se incluyen. Descarga todas las hojas en un PDF.
+  - **Editar diseño** reutiliza el editor con arrastre, tamaños, logos y pie de página. En «Dato del informe» enlaza cada campo con el dato que debe mostrar; también puedes usar campos personalizados del formato clínico.
+  - Crea, duplica, renombra, guarda y elimina varios diseños de informes sin modificar los formatos de historias.
+  - Si un texto no cabe, el informe avisa y bloquea la exportación para evitar recortarlo: amplía el campo en el diseño y guarda.
 - 🔐 **Inicio de sesión y roles** (Supabase Auth):
   - Solo el **administrador crea los usuarios** desde la pestaña Administración (no hay registro público).
   - Rol **admin**: gestiona formatos, configuración de la empresa y usuarios.
   - Rol **profesional**: crea historias nuevas y visualiza PDF; no puede modificar ni eliminar historias guardadas.
-  - **Roles personalizados**: el administrador crea/edita roles con permisos para crear historias, visualizar PDF, administrar formatos y configurar la empresa. Editar/eliminar historias y gestionar usuarios/roles permanecen exclusivos del administrador.
+  - **Roles personalizados**: el administrador crea/edita roles con permisos para crear historias, visualizar PDF, administrar formatos, configurar la empresa, **consultar informes** y **editar diseños de informes**. Editar/eliminar historias y gestionar usuarios/roles permanecen exclusivos del administrador.
   - Rol **pendiente**: sin acceso (cualquier cuenta creada por fuera de la app queda bloqueada hasta que el admin la apruebe).
   - La seguridad se aplica también en la base de datos (políticas RLS): sin sesión aprobada no hay acceso a historias ni formatos.
 - 🏢 **Configuración de la empresa** (pestaña Administración, solo admin): nombre de la aplicación y logo propios, que aparecen en la barra superior, la pantalla de login y como favicon.
@@ -40,6 +44,7 @@ Aplicación web de **historia clínica** con **editor visual del formato** (arra
 4. Antes de ejecutar la actualización 03, crea la cuenta inicial del administrador en Supabase (**Authentication → Users → Add user**, con "Auto Confirm"). Si tu cuenta admin ya existe, no la recrees.
 5. Ejecuta [`sql/actualizacion-03.sql`](sql/actualizacion-03.sql). Esta migración restringe edición/eliminación de historias a administradores y agrega los roles configurables. No vuelvas a ejecutar migraciones anteriores después: restaurarían permisos antiguos.
 6. Despliega la función `manage-users` como se indica abajo. Después crea/elimina usuarios desde Administración. Puedes desactivar los registros públicos en Supabase Auth: la función usa la API administrativa, no `signUp`.
+7. Ejecuta [`sql/actualizacion-04.sql`](sql/actualizacion-04.sql) para habilitar informes y sus diseños. No requiere redesplegar la función. El administrador tiene acceso; para otros usuarios marca **Consultar informes** en su rol y, si corresponde, **Editar diseños de informes** (requiere consultar). Los permisos de edición/eliminación de historias no cambian.
 
 ### Función de administración de usuarios (obligatoria para crear/eliminar cuentas)
 
@@ -68,11 +73,13 @@ El administrador no puede borrar su propia cuenta. Al borrar otro usuario, prime
 ## Estructura del proyecto
 
 ```
-index.html              → Página principal (3 vistas: lista, formulario, editor)
+index.html              → Página principal: historias, formulario, editor, informes y administración
 css/styles.css          → Estilos
 js/config.js            → URL y clave pública de Supabase
 js/layout-default.js    → Formato por defecto de la historia clínica
 js/editor.js            → Editor drag & drop del formato
+js/informes.js          → Informes por fechas, datos y diseños independientes
+js/pdf.js               → Visor y exportación PDF de historias e informes
 js/app.js               → Lógica principal y CRUD con Supabase
 sql/schema.sql          → Script de creación de tablas y políticas
 ```
@@ -80,6 +87,10 @@ sql/schema.sql          → Script de creación de tablas y políticas
 ## Migración a Hostinger
 
 Cuando quieras pasar a Hostinger, sube la página, los estilos, scripts y favicon a `public_html`. No subas las carpetas `sql/`, `supabase/` ni `.github/`. La base de datos y la función administrativa siguen en Supabase; agrega el dominio a `ALLOWED_ORIGINS`.
+
+## Validación
+
+Con Node.js, ejecuta `node --test tests/informes.test.js` para comprobar filtros, paginación, resumen/fotos, errores y cancelación de informes sin conectarse a Supabase.
 
 ## Seguridad
 

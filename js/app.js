@@ -12,9 +12,12 @@ const App = (() => {
   let perfil = null;         // {rol, nombre} del usuario
   let roles = [];
   let rolEditando = null;
+  let modoInforme = false;
+  let formatoEditorClinicoId = null;
   const permisosDisponibles = {
     historias_crear: "Crear historias", historias_pdf: "Visualizar PDF",
-    formatos_editar: "Administrar formatos", empresa_editar: "Configurar empresa"
+    formatos_editar: "Administrar formatos", empresa_editar: "Configurar empresa",
+    informes_ver: "Consultar informes", informes_editar: "Editar diseños de informes"
   };
   let appIniciada = false;   // ya se cargaron datos tras iniciar sesión
   let config = { nombre: "AMB · Historia Clínica", logo: "" };
@@ -30,6 +33,7 @@ const App = (() => {
     return autorizado;
   }
   const soloLectura = () => !!historiaId && !esAdmin();
+  const permisoEditor = () => modoInforme ? "informes_editar" : "formatos_editar";
 
   function toast(msg, tipo = "") {
     const t = $("#toast");
@@ -48,7 +52,8 @@ const App = (() => {
 
   // ---------- Navegación entre vistas ----------
   function mostrarVista(nombre) {
-    if (!exigir(nombre === "editor" ? puede("formatos_editar") :
+    if (!exigir(nombre === "editor" ? puede(permisoEditor()) :
+      nombre === "informes" ? puede("informes_ver") :
       nombre === "admin" ? esAdmin() || puede("empresa_editar") :
       nombre === "formulario" ? !!usuario && !!perfil : true)) return;
     document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
@@ -58,6 +63,7 @@ const App = (() => {
     if (nombre === "lista") cargarHistorias();
     if (nombre === "editor") abrirEditor();
     if (nombre === "admin") abrirAdmin();
+    if (nombre === "informes") abrirInformes();
     // Re-renderiza el formulario con el formato vigente conservando lo digitado
     if (nombre === "formulario") renderFormulario(leerFormulario());
     ajustarEscala();
@@ -65,7 +71,7 @@ const App = (() => {
 
   // ---------- Responsive: escala la hoja en pantallas angostas ----------
   function ajustarEscala() {
-    ["#hojaFormulario", "#hojaEditor"].forEach(sel => {
+    ["#hojaFormulario", "#hojaEditor", "#resultadoInformes"].forEach(sel => {
       const sheet = $(sel);
       const cont = sheet.parentElement;
       if (!cont.clientWidth) return; // vista oculta
@@ -92,6 +98,8 @@ const App = (() => {
       historias = [];
       formatos = [];
       roles = [];
+      modoInforme = false;
+      Informes.limpiar();
       historiaId = null;
       $("#hojaFormulario").replaceChildren();
       $("#hojaEditor").replaceChildren();
@@ -152,11 +160,13 @@ const App = (() => {
 
   function aplicarRol() {
     $("#tabEditor").classList.toggle("hidden", !puede("formatos_editar"));
+    $("#tabInformes").classList.toggle("hidden", !puede("informes_ver"));
+    $("#btnDisenarInforme").classList.toggle("hidden", !puede("informes_editar"));
     $("#tabAdmin").classList.toggle("hidden", !esAdmin() && !puede("empresa_editar"));
     $("#tabNueva").classList.toggle("hidden", !puede("historias_crear"));
     $("#btnNueva").classList.toggle("hidden", !puede("historias_crear"));
     $("#listaVacia button").classList.toggle("hidden", !puede("historias_crear"));
-    if (!esAdmin() && !puede("formatos_editar") && !puede("empresa_editar")) {
+    if (!esAdmin() && !puede(permisoEditor()) && !puede("empresa_editar")) {
       if ($("#view-editor").classList.contains("active") ||
           $("#view-admin").classList.contains("active")) {
         mostrarVista("lista");
@@ -346,7 +356,7 @@ const App = (() => {
     const r = roles.find(r => r.id === id);
     rolEditando = id;
     $("#rolNombre").value = r.nombre;
-    ["Crear","Pdf","Formatos","Empresa"].forEach((s, i) => {
+    ["Crear","Pdf","Formatos","Empresa","InformesVer","InformesEditar"].forEach((s, i) => {
       $("#rol" + s).checked = r.permisos[Object.keys(permisosDisponibles)[i]] === true;
     });
   }
@@ -358,10 +368,15 @@ const App = (() => {
       toast("Un rol que crea historias también debe poder visualizar su PDF.", "error");
       return;
     }
+    if ($("#rolInformesEditar").checked && !$("#rolInformesVer").checked) {
+      toast("Un rol que edita diseños de informes debe poder consultar informes.", "error");
+      return;
+    }
     const registro = { id: rolEditando || "rol_" + crypto.randomUUID().replace(/-/g, ""),
       nombre: $("#rolNombre").value.trim(), permisos: {
         historias_crear: $("#rolCrear").checked, historias_pdf: $("#rolPdf").checked,
-        formatos_editar: $("#rolFormatos").checked, empresa_editar: $("#rolEmpresa").checked
+        formatos_editar: $("#rolFormatos").checked, empresa_editar: $("#rolEmpresa").checked,
+        informes_ver: $("#rolInformesVer").checked, informes_editar: $("#rolInformesEditar").checked
       } };
     const consulta = rolEditando ? sb.from("roles").update(registro).eq("id", rolEditando) :
       sb.from("roles").insert(registro);
@@ -392,6 +407,14 @@ const App = (() => {
 
   // ---------- Gestión de formatos (varios diseños guardados) ----------
   const getFormato = id => formatos.find(f => f.id === id) || formatos[0];
+  const formatosEditor = () => modoInforme ? Informes.formatos() : formatos;
+  const getFormatoEditor = () => formatosEditor().find(f => f.id === formatoEditorId) || formatosEditor()[0];
+  const tablaEditor = () => modoInforme ? "informes_formatos" : "formatos";
+  const defaultEditor = () => modoInforme ? Informes.predeterminado() : LAYOUT_DEFAULT;
+  const fuentesEditor = () => modoInforme ? {
+    ...Object.fromEntries(formatos.flatMap(f => f.campos.filter(c => !["title","image","label","firma","foto"].includes(c.type))
+      .map(c => [c.id, c.label]))), ...Informes.origenes
+  } : null;
 
   // Convierte formatos antiguos (arreglo plano) al nuevo esquema {nombre, campos}
   function normalizar(id, layout) {
@@ -435,24 +458,27 @@ const App = (() => {
   }
 
   function syncSelectores() {
-    const opciones = formatos.map(f =>
+    const opciones = formatosEditor().map(f =>
       `<option value="${f.id}">${esc(f.nombre)}</option>`).join("");
     const selE = $("#selFormato"), selF = $("#selFormatoForm");
-    selE.innerHTML = opciones; selF.innerHTML = opciones;
+    selE.innerHTML = opciones;
+    selF.innerHTML = formatos.map(f => `<option value="${f.id}">${esc(f.nombre)}</option>`).join("");
     selE.value = formatoEditorId; selF.value = formatoFormId;
-    $("#inpNombreFormato").value = getFormato(formatoEditorId)?.nombre || "";
+    $("#inpNombreFormato").value = getFormatoEditor()?.nombre || "";
   }
 
   function abrirEditor() {
-    const f = getFormato(formatoEditorId);
+    const f = getFormatoEditor();
+    if (!f) { toast("No hay un diseño disponible para editar.", "error"); return; }
     formatoEditorId = f.id;
     syncSelectores();
-    Editor.cargar(f.campos);
+    $("#tituloEditor").textContent = modoInforme ? "Editor de diseño de informes" : "Editor de formato";
+    Editor.cargar(f.campos, fuentesEditor());
   }
 
   // Vuelca los cambios del editor al formato en memoria antes de cambiar o guardar
   function commitEditor() {
-    const f = getFormato(formatoEditorId);
+    const f = getFormatoEditor();
     if (!f) return;
     if ($("#view-editor").classList.contains("active")) f.campos = Editor.obtenerLayout();
     f.nombre = $("#inpNombreFormato").value.trim() || f.nombre;
@@ -465,46 +491,60 @@ const App = (() => {
   }
 
   function nuevoFormato(duplicar) {
+    if (!exigir(puede(permisoEditor()))) return;
     commitEditor();
-    const base = duplicar ? getFormato(formatoEditorId) : null;
-    const nombre = duplicar ? base.nombre + " (copia)" : "Nuevo formato " + (formatos.length + 1);
-    const f = formatoNuevo(nombre, base ? base.campos : LAYOUT_DEFAULT);
-    formatos.push(f);
+    const base = duplicar ? getFormatoEditor() : null;
+    const nombre = duplicar ? base.nombre + " (copia)" : (modoInforme ? "Nuevo informe " : "Nuevo formato ") + (formatosEditor().length + 1);
+    const f = formatoNuevo(nombre, base ? base.campos : defaultEditor());
+    formatosEditor().push(f);
     formatoEditorId = f.id;
     abrirEditor();
     toast("Formato creado: edítalo y presiona «Guardar formato»", "");
   }
 
   async function eliminarFormato() {
-    if (!exigir(puede("formatos_editar"))) return;
-    const f = getFormato(formatoEditorId);
+    if (!exigir(puede(permisoEditor()))) return;
+    const informe = modoInforme;
+    const f = getFormatoEditor();
     if (!confirm(`¿Eliminar el formato "${f.nombre}"?`)) return;
+    if (informe && !online) { toast("Sin conexión: no se puede eliminar el diseño de informe.", "error"); return; }
     if (online) {
-      const { error } = await sb.from("formatos").delete().eq("id", f.id);
+      const { error } = await sb.from(tablaEditor()).delete().eq("id", f.id);
       if (error) { toast("Error: " + error.message, "error"); return; }
+    }
+    if (informe) {
+      let lista = Informes.formatos().filter(x => x.id !== f.id);
+      if (!lista.length) lista = [{ id: "informe_principal", nombre: "Informe de atención", campos: Informes.predeterminado() }];
+      Informes.setFormatos(lista);
+      if (modoInforme) { formatoEditorId = lista[0].id; abrirEditor(); }
+      Informes.render();
+      toast("Diseño de informe eliminado", "ok");
+      return;
     }
     formatos = formatos.filter(x => x.id !== f.id);
     if (!formatos.length) {
       formatos = [{ id: FORMATO_DEFAULT_ID, nombre: "Formato principal", campos: JSON.parse(JSON.stringify(LAYOUT_DEFAULT)) }];
     }
     if (formatoFormId === f.id) formatoFormId = formatos[0].id;
-    formatoEditorId = formatos[0].id;
+    if (!modoInforme) formatoEditorId = formatos[0].id;
     localStorage.setItem("amb_formatos", JSON.stringify(formatos));
-    abrirEditor();
+    if (!modoInforme) abrirEditor();
     toast("Formato eliminado", "ok");
   }
 
   async function guardarFormato() {
-    if (!exigir(puede("formatos_editar"))) return;
+    if (!exigir(puede(permisoEditor()))) return;
+    const informe = modoInforme;
     commitEditor();
-    const f = getFormato(formatoEditorId);
+    const f = getFormatoEditor();
     syncSelectores();
-    localStorage.setItem("amb_formatos", JSON.stringify(formatos));
+    if (!modoInforme) localStorage.setItem("amb_formatos", JSON.stringify(formatos));
     if (!online) {
+      if (modoInforme) { toast("Sin conexión: no se puede guardar el diseño de informe.", "error"); return; }
       toast("Formato guardado localmente (sin conexión a Supabase)", "ok");
       return;
     }
-    const { error } = await sb.from("formatos").upsert({
+    const { error } = await sb.from(tablaEditor()).upsert({
       id: f.id,
       layout: { nombre: f.nombre, campos: f.campos },
       actualizado_en: new Date().toISOString()
@@ -512,13 +552,19 @@ const App = (() => {
     if (error) {
       toast("Error al guardar en Supabase: " + error.message, "error");
     } else {
+      if (informe) {
+        Informes.setFormatos(Informes.formatos());
+        $("#selInforme").value = f.id;
+        Informes.render();
+      }
       toast(`✔ Formato "${f.nombre}" guardado en Supabase`, "ok");
     }
   }
 
   function restablecerFormato() {
+    if (!exigir(puede(permisoEditor()))) return;
     if (!confirm("¿Restablecer este formato al diseño original? Se perderán los cambios de diseño no guardados.")) return;
-    Editor.cargar(LAYOUT_DEFAULT);
+    Editor.cargar(defaultEditor(), fuentesEditor());
     toast("Formato restablecido (recuerda guardar)", "");
   }
 
@@ -831,15 +877,72 @@ const App = (() => {
     finally { $("#btnImprimir").disabled = false; }
   }
 
+  async function abrirInformes() {
+    try { await Informes.cargarFormatos(); }
+    catch (error) {
+      $("#estadoInformes").textContent = error.message;
+      toast(error.message, "error");
+    }
+  }
+
+  async function buscarInforme(e) {
+    e.preventDefault();
+    if (!exigir(puede("informes_ver"))) return;
+    $("#btnBuscarInforme").disabled = true;
+    try {
+      await Informes.cargarFormatos();
+      await Informes.buscar(config.nombre);
+    } catch (error) { toast(error.message, "error"); }
+    finally { $("#btnBuscarInforme").disabled = false; }
+  }
+
+  async function disenarInforme() {
+    if (!exigir(puede("informes_editar"))) return;
+    try {
+      await Informes.cargarFormatos();
+      if (!modoInforme) formatoEditorClinicoId = formatoEditorId;
+      modoInforme = true;
+      formatoEditorId = Informes.seleccionado().id;
+      mostrarVista("editor");
+    } catch (error) { toast(error.message, "error"); }
+  }
+
+  async function pdfInforme() {
+    if (!exigir(puede("informes_ver"))) return;
+    if (!$("#resultadoInformes").children.length) { toast("Genera primero un informe con atenciones.", "error"); return; }
+    if ([...$("#resultadoInformes").querySelectorAll(".informe-valor:not(.informe-fotos)")]
+      .some(el => el.scrollHeight > el.clientHeight + 1)) {
+      toast("Hay texto que no cabe en el diseño. Amplía esos campos antes de exportar el PDF.", "error");
+      return;
+    }
+    const solicitante = usuario.id;
+    $("#btnPdfInforme").disabled = true;
+    try {
+      await Pdf.mostrar($("#resultadoInformes"));
+      if (usuario?.id !== solicitante) $("#visorPdf").close();
+    } catch (error) { toast("No se pudo generar el PDF: " + error.message, "error"); }
+    finally { $("#btnPdfInforme").disabled = !$("#resultadoInformes").children.length; }
+  }
+
   // ---------- Inicio ----------
   async function init() {
     document.querySelectorAll(".tab").forEach(t =>
-      t.addEventListener("click", () => t.dataset.view === "formulario" ? nuevaHistoria() : mostrarVista(t.dataset.view)));
+      t.addEventListener("click", () => {
+        if (t.dataset.view === "formulario") { nuevaHistoria(); return; }
+        if (t.dataset.view === "editor" && modoInforme) {
+          modoInforme = false;
+          formatoEditorId = formatos.find(f => f.id === formatoEditorClinicoId)?.id || formatos[0]?.id;
+        }
+        mostrarVista(t.dataset.view);
+      }));
     $("#btnNueva").addEventListener("click", nuevaHistoria);
     $("#btnGuardarHistoria").addEventListener("click", guardarHistoria);
     $("#btnImprimir").addEventListener("click", verPdf);
     $("#cerrarPdf").addEventListener("click", () => $("#visorPdf").close());
     $("#visorPdf").addEventListener("close", Pdf.cerrar);
+    $("#formInforme").addEventListener("submit", buscarInforme);
+    $("#btnDisenarInforme").addEventListener("click", disenarInforme);
+    $("#btnPdfInforme").addEventListener("click", pdfInforme);
     $("#buscador").addEventListener("input", renderLista);
     $("#btnGuardarFormato").addEventListener("click", guardarFormato);
     $("#btnRestablecer").addEventListener("click", restablecerFormato);
@@ -885,6 +988,7 @@ const App = (() => {
     window.addEventListener("resize", ajustarEscala);
 
     Editor.init();
+    Informes.init();
     cargarConfig(); // visible también sin sesión (pantalla de login)
 
     // Sesión de Supabase Auth
