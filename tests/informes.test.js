@@ -19,10 +19,11 @@ function entorno(historias) {
     querySelector() { return null; }
   }
   const elementos = Object.fromEntries([
-    "selInforme", "resultadoInformes", "estadoInformes", "btnPdfInforme", "informeDesde", "informeHasta"
+    "selInforme", "resultadoInformes", "estadoInformes", "btnPdfInforme", "informeDesde", "informeHasta", "incluirAtenciones"
   ].map(id => [id, new Elemento()]));
   elementos.informeDesde.value = "2026-04-01";
   elementos.informeHasta.value = "2026-04-30";
+  elementos.incluirAtenciones.checked = true;
   const db = { llamadas: [], error: null, pendiente: null, formatos: [] };
   const context = vm.createContext({
     document: { getElementById: id => elementos[id], createElement: () => new Elemento() },
@@ -146,6 +147,35 @@ test("repite las secciones de atención por cada historia y conserva sus datos",
   assert.notEqual(hojas[1].id, hojas[3].id);
 });
 
+test("al desactivar atenciones no consulta historias y al activarlas vuelve a mostrarlas", async () => {
+  const { informes, elementos, db } = entorno([historia(1, "2026-04-15")]);
+  await informes.cargarFormatos();
+  elementos.incluirAtenciones.checked = false;
+  await informes.buscar("Empresa");
+  assert.equal(db.llamadas.filter(q => q.tabla === "historias_clinicas").length, 0);
+  assert.equal(elementos.resultadoInformes.children.length, 0);
+  assert.equal(informes.contexto().incluirAtenciones, false);
+  assert.match(elementos.estadoInformes.textContent, /desactivadas/);
+  elementos.incluirAtenciones.checked = true;
+  await informes.buscar("Empresa");
+  assert.equal(db.llamadas.filter(q => q.tabla === "historias_clinicas").length, 1);
+  assert.equal(elementos.resultadoInformes.children.length, 1);
+});
+
+test("ignora consultas de atenciones anteriores cuando se desactivan", async () => {
+  const { informes, elementos, db } = entorno([historia(1, "2026-04-15")]);
+  await informes.cargarFormatos();
+  let resolver;
+  db.pendiente = new Promise(resolve => { resolver = resolve; });
+  const anterior = informes.buscar("Empresa");
+  await Promise.resolve();
+  elementos.incluirAtenciones.checked = false;
+  await informes.buscar("Empresa");
+  resolver({ data: [historia(1, "2026-04-15")], error: null });
+  await anterior;
+  assert.equal(elementos.resultadoInformes.children.length, 0);
+  assert.equal(informes.contexto().incluirAtenciones, false);
+});
 test("recupera las secciones adicionales de un diseño guardado", async () => {
   const { informes, db } = entorno([]);
   db.formatos = [{ id: "guardado", layout: { nombre: "Diseño", campos: [], portada: [],

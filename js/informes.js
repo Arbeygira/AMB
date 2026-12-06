@@ -51,6 +51,7 @@ const Informes = (() => {
     $("selInforme").replaceChildren();
     $("estadoInformes").textContent = "";
     $("btnPdfInforme").disabled = true;
+    $("incluirAtenciones").checked = true;
     if (typeof Portada !== "undefined") Portada.limpiar();
     if (typeof Personal !== "undefined") {
       Personal.limpiar();
@@ -130,6 +131,7 @@ const Informes = (() => {
     if (typeof Portada !== "undefined") Portada.render(root, formato, render, Empresa.valores(contexto.empresa, contexto.detalles));
     let errorPersonal = "";
     if (typeof Personal !== "undefined") {
+      Personal.inicializar(formato);
       Personal.controles(formato, true, render);
       try {
         Personal.validar(formato);
@@ -155,7 +157,9 @@ const Informes = (() => {
       });
     });
     $("btnPdfInforme").disabled = !root.children.length;
-    $("estadoInformes").textContent = `${registros.length} atención(es) entre ${fecha(contexto.desde)} y ${fecha(contexto.hasta)}.`;
+    $("estadoInformes").textContent = contexto.incluirAtenciones
+      ? `${registros.length} atención(es) entre ${fecha(contexto.desde)} y ${fecha(contexto.hasta)}.`
+      : "Atenciones clínicas desactivadas para este informe.";
     if (errorPersonal) $("estadoInformes").textContent += " " + errorPersonal;
     window.dispatchEvent(new Event("resize"));
     if ([...root.querySelectorAll(".informe-valor:not(.informe-fotos)")].some(el => el.scrollHeight > el.clientHeight + 1))
@@ -163,6 +167,7 @@ const Informes = (() => {
   }
   async function buscar(empresa, detalles = null) {
     const desde = $("informeDesde").value, hasta = $("informeHasta").value;
+    const incluirAtenciones = $("incluirAtenciones").checked;
     if (!desde || !hasta || desde > hasta) throw new Error("Selecciona un rango de fechas válido (desde no puede ser posterior a hasta).");
     const actual = ++consulta;
     registros = [];
@@ -170,10 +175,10 @@ const Informes = (() => {
     $("resultadoInformes").replaceChildren();
     $("btnPdfInforme").disabled = true;
     if (typeof Personal !== "undefined") $("gestionPersonal").classList.add("hidden");
-    $("estadoInformes").textContent = "Consultando atenciones…";
+    $("estadoInformes").textContent = incluirAtenciones ? "Consultando atenciones…" : "Generando informe…";
     const lista = [];
     // PostgREST limita las respuestas: paginamos para no truncar el informe.
-    for (let inicio = 0; ; inicio += 100) {
+    for (let inicio = 0; incluirAtenciones; inicio += 100) {
       const { data, error } = await sb.from("historias_clinicas")
         .select("id, paciente_nombre, paciente_documento, datos")
         .gte("datos->>fecha_consulta", desde).lte("datos->>fecha_consulta", hasta)
@@ -187,7 +192,7 @@ const Informes = (() => {
       if (data.length < 100) break;
     }
     registros = lista;
-    contexto = { desde, hasta, empresa, detalles };
+    contexto = { desde, hasta, empresa, detalles, incluirAtenciones };
     render();
   }
   function actualizarEmpresa(empresa, detalles) {

@@ -93,6 +93,7 @@
           <label>Hasta <input id="informeHasta" type="date" required /></label>
           <label>Diseño <select id="selInforme"></select></label>
         </div>
+        <label><input id="incluirAtenciones" type="checkbox" checked /> Incluir atenciones de historias clínicas</label>
         <div id="gestionInformes" class="hidden">
           <div class="crear-grid">
             <label>Informe guardado <select id="selInformeGuardado"><option value="">Nuevo informe</option></select></label>
@@ -116,7 +117,7 @@
             <label>Plantilla de personal <select id="selPlantillaPersonal"></select></label>
             <button class="btn" type="button" id="btnAgregarPersonal">＋ Agregar persona</button>
           </div>
-          <p class="muted">Agrega una copia por persona y completa sus datos en la hoja. Las historias clínicas no se modifican.</p>
+          <p class="muted">Completa la primera hoja y agrega más personas si es necesario. Las historias clínicas no se modifican.</p>
           <div id="listaPersonal"></div>
         </div>
         <p class="muted">Se filtra la fecha de consulta/atención del formulario (campo fecha_consulta), no la fecha de creación. Las historias sin esa fecha no se incluyen. El resumen reúne los datos registrados, sin inventar contenido clínico.</p>
@@ -386,8 +387,8 @@
   <script src="js/empresa.js?v=13"></script>
   <script src="js/pdf.js?v=15"></script>
   <script src="js/portada.js?v=14"></script>
-  <script src="js/personal.js?v=15"></script>
-  <script src="js/informes.js?v=15"></script>
-  <script src="js/app.js?v=15"></script>
+  <script src="js/personal.js?v=16"></script>
+  <script src="js/informes.js?v=16"></script>
+  <script src="js/app.js?v=16"></script>
 </body>
 </html>

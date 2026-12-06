@@ -1,6 +1,7 @@
 // Datos independientes para cada persona incluida en un informe.
 const Personal = (() => {
   let personas = [];
+  let inicializadas = new Set();
   let editable = false;
   let avisar = () => {};
   let revision = 0;
@@ -11,24 +12,35 @@ const Personal = (() => {
   const secciones = formato => (formato.secciones || []).filter(s => s.tipo === "personal");
 
   function configurar(puede, toast) { editable = puede; avisar = toast; }
-  function limpiar() { revision++; personas = []; firmas = []; }
+  function limpiar() { revision++; personas = []; inicializadas = new Set(); firmas = []; }
   function obtener() { return copia(personas); }
-  function comprobar(valor) {
+  function obtenerInicializadas() { return [...inicializadas]; }
+  function comprobar(valor, plantillas) {
     if (valor === undefined) valor = [];
     if (!Array.isArray(valor) || valor.some(p => !p || typeof p.id !== "string" ||
         typeof p.seccion !== "string" || !p.campos || typeof p.campos !== "object" || Array.isArray(p.campos)) ||
         new Set(valor.map(p => p.id)).size !== valor.length)
       throw new Error("Los datos guardados del personal tienen un formato inválido.");
+    if (plantillas !== undefined && (!Array.isArray(plantillas) || plantillas.some(id => typeof id !== "string")))
+      throw new Error("Las plantillas de personal guardadas tienen un formato inválido.");
     return valor;
   }
-  function cargar(valor) {
-    valor = comprobar(valor);
+  function cargar(valor, plantillas) {
+    valor = comprobar(valor, plantillas);
     revision++;
     personas = copia(valor);
+    inicializadas = new Set([...(plantillas || []), ...personas.map(p => p.seccion)]);
   }
   function agregar(seccion) {
     if (!editable) throw new Error("No tienes permiso para modificar el informe.");
     personas.push({ id: crypto.randomUUID(), seccion: seccion.id, campos: {} });
+    inicializadas.add(seccion.id);
+  }
+  function inicializar(formato) {
+    if (!editable) return;
+    secciones(formato).forEach(seccion => {
+      if (!inicializadas.has(seccion.id)) agregar(seccion);
+    });
   }
   function eliminar(id) {
     if (!editable) throw new Error("No tienes permiso para modificar el informe.");
@@ -238,6 +250,6 @@ const Personal = (() => {
     const error = (await Promise.all(firmas)).find(valor => valor instanceof Error);
     if (error) throw error;
   }
-  return { configurar, limpiar, obtener, comprobar, cargar, agregar, eliminar, validar, controles, render,
+  return { configurar, limpiar, obtener, obtenerInicializadas, comprobar, cargar, agregar, eliminar, inicializar, validar, controles, render,
     ocupada: () => pendientes > 0, esperarFirmas };
 })();

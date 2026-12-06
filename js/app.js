@@ -1212,6 +1212,8 @@ const App = (() => {
     const solicitante = usuario.id;
     abriendoInforme = true;
     $("#btnAbrirInforme").disabled = true;
+    $("#formInforme").inert = true;
+    $("#resultadoInformes").inert = true;
     try {
       const { data, error } = await sb.from("informes_guardados").select("*").eq("id", id).single();
       if (usuario?.id !== solicitante) return;
@@ -1225,19 +1227,25 @@ const App = (() => {
       }
       if (!Informes.formatos().some(f => f.id === data.formato_id))
         throw new Error("El diseño del informe ya no existe. Restaura ese diseño antes de abrirlo.");
-      const { personal, ...datosPortada } = data.datos || {};
-      Personal.comprobar(personal);
+      const { personal, personal_plantillas, incluir_atenciones, ...datosPortada } = data.datos || {};
+      if (incluir_atenciones !== undefined && typeof incluir_atenciones !== "boolean")
+        throw new Error("La configuración de atenciones del informe guardado es inválida.");
+      Personal.comprobar(personal, personal_plantillas);
       if (!await Portada.cargar(datosPortada)) return;
       if (usuario?.id !== solicitante) return;
-      Personal.cargar(personal);
+      Personal.cargar(personal, personal_plantillas);
       informeGuardado = { id: data.id, actualizado_en: data.actualizado_en };
       $("#nombreInforme").value = data.nombre;
       $("#informeDesde").value = data.desde;
       $("#informeHasta").value = data.hasta;
+      $("#incluirAtenciones").checked = incluir_atenciones !== false;
       $("#selInforme").value = data.formato_id;
       await Informes.buscar(config.nombre, detallesEmpresa);
     } catch (error) { toast(error.message, "error"); }
-    finally { abriendoInforme = false; $("#btnAbrirInforme").disabled = false; }
+    finally {
+      abriendoInforme = false; $("#btnAbrirInforme").disabled = false;
+      $("#formInforme").inert = false; $("#resultadoInformes").inert = false;
+    }
   }
 
   function nuevoInformeGuardado() {
@@ -1295,13 +1303,15 @@ const App = (() => {
       toast("Abre el informe seleccionado o inicia uno nuevo antes de guardar.", "error"); return;
     }
     if (!nombre) { toast("Escribe un nombre para el informe.", "error"); return; }
-    if (!contexto || contexto.desde !== $("#informeDesde").value || contexto.hasta !== $("#informeHasta").value) {
-      toast("Genera el informe con el rango actual antes de guardarlo.", "error"); return;
+    if (!contexto || contexto.desde !== $("#informeDesde").value || contexto.hasta !== $("#informeHasta").value ||
+        contexto.incluirAtenciones !== $("#incluirAtenciones").checked) {
+      toast("Genera el informe con el rango y la opción de atenciones actuales antes de guardarlo.", "error"); return;
     }
     try { Portada.validar(Informes.seleccionado()); Personal.validar(Informes.seleccionado()); }
     catch (error) { toast(error.message, "error"); return; }
     const registro = { nombre, desde: contexto.desde, hasta: contexto.hasta,
-      formato_id: Informes.seleccionado().id, datos: { ...Portada.obtener(), personal: Personal.obtener() } };
+      formato_id: Informes.seleccionado().id, datos: { ...Portada.obtener(), personal: Personal.obtener(),
+        personal_plantillas: Personal.obtenerInicializadas(), incluir_atenciones: contexto.incluirAtenciones } };
     const solicitante = usuario.id;
     $("#btnGuardarInforme").disabled = true;
     $("#formInforme").inert = true;
@@ -1350,14 +1360,28 @@ const App = (() => {
 
   async function buscarInforme(e) {
     e.preventDefault();
-    if (!exigir(puede("informes_ver"))) return;
-    if (Portada.ocupada() || Personal.ocupada() || abriendoInforme) { toast("Espera a que termine la operación en curso.", "error"); return; }
+    if (!exigir(puede("informes_ver"))) return false;
+    if (Portada.ocupada() || Personal.ocupada() || abriendoInforme) { toast("Espera a que termine la operación en curso.", "error"); return false; }
     $("#btnBuscarInforme").disabled = true;
+    $("#formInforme").inert = true;
+    $("#resultadoInformes").inert = true;
     try {
       await Informes.cargarFormatos();
       await Informes.buscar(config.nombre, detallesEmpresa);
-    } catch (error) { toast(error.message, "error"); }
-    finally { $("#btnBuscarInforme").disabled = false; }
+      return !!Informes.contexto();
+    } catch (error) { toast(error.message, "error"); return false; }
+    finally {
+      $("#btnBuscarInforme").disabled = false;
+      $("#formInforme").inert = false; $("#resultadoInformes").inert = false;
+    }
+  }
+
+  async function cambiarAtenciones() {
+    const anterior = Informes.contexto();
+    if (!anterior) return;
+    const solicitante = usuario?.id;
+    if (!await buscarInforme({ preventDefault() {} }) && usuario?.id === solicitante)
+      $("#incluirAtenciones").checked = anterior.incluirAtenciones;
   }
 
   async function disenarInforme() {
@@ -1375,7 +1399,10 @@ const App = (() => {
   async function pdfInforme() {
     if (!exigir(puede("informes_ver"))) return;
     if (Portada.ocupada() || Personal.ocupada() || abriendoInforme) { toast("Espera a que terminen de cargarse los archivos.", "error"); return; }
-    if (!$("#resultadoInformes").children.length) { toast("Genera primero un informe con atenciones.", "error"); return; }
+    if (!$("#resultadoInformes").children.length) { toast("Genera primero un informe.", "error"); return; }
+    if (!Informes.contexto() || Informes.contexto().incluirAtenciones !== $("#incluirAtenciones").checked) {
+      toast("Genera el informe con la opción de atenciones actual antes de exportar.", "error"); return;
+    }
     if ($("#resultadoInformes").querySelector("[data-empresa-no-disponible]")) {
       toast("No se cargaron los datos de empresa. Recarga antes de generar el PDF.", "error"); return;
     }
@@ -1454,6 +1481,7 @@ const App = (() => {
     $("#cerrarPdf").addEventListener("click", () => $("#visorPdf").close());
     $("#visorPdf").addEventListener("close", Pdf.cerrar);
     $("#formInforme").addEventListener("submit", buscarInforme);
+    $("#incluirAtenciones").addEventListener("change", cambiarAtenciones);
     $("#btnDisenarInforme").addEventListener("click", disenarInforme);
     $("#btnAbrirInforme").addEventListener("click", abrirInformeGuardado);
     $("#btnNuevoInforme").addEventListener("click", nuevoInformeGuardado);

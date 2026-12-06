@@ -66,6 +66,35 @@ test("respeta el permiso de edición y abre informes antiguos sin personal", () 
   assert.throws(() => personal.eliminar("1"), /permiso/);
 });
 
+test("crea una hoja inicial por plantilla sin recrear las eliminadas", () => {
+  const personal = entorno();
+  const otra = { id: "otro", tipo: "personal", campos: [] };
+  personal.inicializar({ secciones: [plantilla, otra] });
+  assert.equal(personal.obtener().length, 2);
+  personal.inicializar({ secciones: [plantilla, otra] });
+  assert.equal(personal.obtener().length, 2);
+  personal.eliminar(personal.obtener()[0].id);
+  const guardado = personal.obtener();
+  const inicializadas = personal.obtenerInicializadas();
+  personal.limpiar();
+  personal.cargar(guardado, inicializadas);
+  personal.inicializar({ secciones: [plantilla, otra] });
+  assert.equal(personal.obtener().length, 1);
+  assert.equal(personal.obtener()[0].seccion, "otro");
+  personal.eliminar(personal.obtener()[0].id);
+  const sinPersonas = personal.obtener();
+  const plantillasGuardadas = personal.obtenerInicializadas();
+  personal.limpiar();
+  personal.cargar(sinPersonas, plantillasGuardadas);
+  personal.inicializar({ secciones: [plantilla, otra] });
+  assert.equal(personal.obtener().length, 0);
+  personal.limpiar();
+  personal.cargar([{ id: "anterior", seccion: "equipo", campos: { nombre: "Ana" } }]);
+  personal.inicializar(formato);
+  assert.equal(personal.obtener().length, 1);
+  assert.equal(personal.obtener()[0].campos.nombre, "Ana");
+});
+
 test("copia una sección clínica como plantilla manual sin alterar la original", () => {
   const campos = [
     { id: "nombre", type: "text", origen: "nombre", label: "Nombre", x: 0, y: 0, w: 200, h: 56 },
@@ -119,9 +148,10 @@ test("guarda y abre el personal junto con el informe sin modificar historias", a
   elemento("#nombreInforme").value = "Informe de prueba";
   elemento("#informeDesde").value = "2026-04-01";
   elemento("#informeHasta").value = "2026-04-30";
+  elemento("#incluirAtenciones").checked = false;
   let guardado;
   const informes = {
-    contexto: () => ({ desde: "2026-04-01", hasta: "2026-04-30" }),
+    contexto: () => ({ desde: "2026-04-01", hasta: "2026-04-30", incluirAtenciones: false }),
     seleccionado: () => diseño, formatos: () => [diseño],
     cargarFormatos: async () => {}, buscar: async () => {},
     predeterminado: () => []
@@ -162,9 +192,57 @@ test("guarda y abre el personal junto con el informe sin modificar historias", a
   await app.guardarInformeCompleto();
   assert.equal(guardado.datos.personal[0].campos.nombre, "Ana");
   assert.equal(guardado.datos.personal[0].campos.firma, png);
+  assert.equal(guardado.datos.incluir_atenciones, false);
+  assert.ok(guardado.datos.personal_plantillas.includes("equipo"));
   personal.limpiar();
+  elemento("#incluirAtenciones").checked = true;
   elemento("#selInformeGuardado").value = "guardado";
   await app.abrirInformeGuardado();
+  assert.equal(elemento("#incluirAtenciones").checked, false);
   assert.equal(personal.obtener()[0].campos.nombre, "Ana");
   assert.equal(personal.obtener()[0].campos.fotos[0], png);
+  delete guardado.datos.incluir_atenciones;
+  delete guardado.datos.personal_plantillas;
+  elemento("#incluirAtenciones").checked = false;
+  await app.abrirInformeGuardado();
+  assert.equal(elemento("#incluirAtenciones").checked, true);
+});
+
+test("al cambiar la opción regenera y revierte la selección si falla", async () => {
+  const elementos = {};
+  const elemento = selector => elementos[selector] ||= {
+    checked: false, disabled: false, inert: false, textContent: "", classList: { add() {} }
+  };
+  let contexto = { incluirAtenciones: true };
+  let error = false;
+  const informes = {
+    contexto: () => contexto, cargarFormatos: async () => {},
+    buscar: async () => {
+      if (error) throw new Error("Fallo de consulta");
+      contexto = { incluirAtenciones: elemento("#incluirAtenciones").checked };
+    }
+  };
+  const context = vm.createContext({
+    document: { querySelector: elemento, addEventListener() {} },
+    Editor: { esc: String }, Informes: informes,
+    Portada: { ocupada: () => false }, Personal: { ocupada: () => false },
+    setTimeout() {}, clearTimeout() {}
+  });
+  const archivo = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  const fuente = archivo.replace(
+    "return { nuevaHistoria, abrirHistoria, eliminarHistoria, cambiarRol, eliminarUsuario, editarRol, eliminarRol };",
+    `return { cambiarAtenciones, sesion() { usuario = { id: "usuario" }; perfil = { rol: "admin" }; } };`
+  );
+  assert.notEqual(fuente, archivo);
+  vm.runInContext(fuente, context);
+  const app = vm.runInContext("App", context);
+  app.sesion();
+  await app.cambiarAtenciones();
+  assert.equal(contexto.incluirAtenciones, false);
+  error = true;
+  elemento("#incluirAtenciones").checked = true;
+  await app.cambiarAtenciones();
+  assert.equal(elemento("#incluirAtenciones").checked, false);
+  assert.match(elemento("#toast").textContent, /Fallo de consulta/);
+  assert.equal(elemento("#formInforme").inert, false);
 });
