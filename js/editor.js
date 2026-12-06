@@ -58,6 +58,8 @@ const Editor = (() => {
   // Genera el HTML interno de un campo (compartido con el formulario real)
   function contenidoCampo(campo, soloVista) {
     const dis = soloVista ? "tabindex=\"-1\"" : "";
+    if (soloVista && typeof Empresa !== "undefined" && Empresa.esOrigen(campo.origen))
+      return `<label>${esc(campo.label)}</label><div class="informe-valor">${esc(Empresa.origenes[campo.origen])}</div>`;
     switch (campo.type) {
       case "title":
         return `<div class="titulo-seccion">${esc(campo.label)}</div>`;
@@ -216,6 +218,8 @@ const Editor = (() => {
     if (origenes) {
       const origen = document.getElementById("propOrigen").value;
       if (origen) c.origen = origen; else delete c.origen;
+      if (typeof Empresa !== "undefined" && Empresa.esOrigen(origen) && !["text", "textarea"].includes(c.type))
+        c.type = "text";
     }
     const cond = document.getElementById("propCondicion").value;
     if (cond) c.visible_si = cond; else delete c.visible_si;
@@ -273,7 +277,7 @@ const Editor = (() => {
   function cargar(datos, fuentes = null) {
     origenes = fuentes;
     document.getElementById("propOrigenWrap").classList.toggle("hidden", !origenes);
-    document.getElementById("propOrigen").innerHTML = '<option value="">Texto/logo fijo (sin dato)</option>' +
+    document.getElementById("propOrigen").innerHTML = '<option value="">Campo normal / texto fijo</option>' +
       Object.entries(origenes || {}).map(([id, label]) => `<option value="${esc(id)}">${esc(label)}</option>`).join("");
     layout = JSON.parse(JSON.stringify(datos && (datos.length || origenes) ? datos : LAYOUT_DEFAULT));
     seleccionado = null;

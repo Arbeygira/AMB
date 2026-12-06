@@ -24,6 +24,7 @@ const App = (() => {
   };
   let appIniciada = false;   // ya se cargaron datos tras iniciar sesión
   let config = { nombre: "AMB · Historia Clínica", logo: "" };
+  let detallesEmpresa = null;
   let versionPerfil = 0;
 
   // ---------- Utilidades ----------
@@ -112,6 +113,8 @@ const App = (() => {
       $("#userInicial").textContent = "";
       $("#perfilNombre").value = "";
       $("#perfilCorreo").textContent = "";
+      detallesEmpresa = null;
+      ["cfgNit", "cfgRepresentante", "cfgTelefono", "cfgCorreo", "cfgDireccion"].forEach(id => { $("#" + id).value = ""; });
       perfil = null;
       appIniciada = false;
       historias = [];
@@ -145,6 +148,9 @@ const App = (() => {
   async function iniciarApp() {
     const autorizado = await cargarPerfil();
     if (!autorizado) return;
+    const solicitante = usuario.id;
+    await cargarDetallesEmpresa(solicitante);
+    if (usuario?.id !== solicitante) return;
     await cargarFormatos();
     renderFormulario({});
     mostrarVista("lista");
@@ -348,6 +354,21 @@ const App = (() => {
   }
 
   // ---------- Configuración de la empresa ----------
+  async function cargarDetallesEmpresa(solicitante) {
+    try {
+      const { data, error } = await sb.from("configuracion").select("datos").eq("id", "empresa_detalles").maybeSingle();
+      if (error) throw error;
+      if (data && (!data.datos || typeof data.datos !== "object" || Array.isArray(data.datos)))
+        throw new Error("Los datos guardados no son válidos.");
+      if (usuario?.id === solicitante) detallesEmpresa = data ? data.datos : {};
+    } catch (error) {
+      if (usuario?.id === solicitante) {
+        detallesEmpresa = null;
+        toast("No se pudieron cargar los datos de empresa: " + (error.message || String(error)), "error");
+      }
+    }
+  }
+
   async function cargarConfig() {
     try {
       const { data } = await sb.from("configuracion").select("datos").eq("id", "empresa").maybeSingle();
@@ -359,7 +380,7 @@ const App = (() => {
   function aplicarConfig() {
     document.title = config.nombre;
     $("#brandTitle").textContent = config.nombre;
-    $("#copyrightEmpresa").textContent = config.nombre;
+    $("#textoPie").textContent = config.pie || `© ${new Date().getFullYear()} ${config.nombre}. Todos los derechos reservados.`;
     $("#loginNombre").textContent = config.nombre;
     const hayLogo = !!config.logo;
     $("#brandLogo").classList.toggle("hidden", !hayLogo);
@@ -377,6 +398,11 @@ const App = (() => {
     $("#panelUsuarios").classList.toggle("hidden", !esAdmin());
     $("#panelRoles").classList.toggle("hidden", !esAdmin());
     $("#cfgNombre").value = config.nombre;
+    $("#cfgPie").value = config.pie || "";
+    ["nit", "representante", "telefono", "correo", "direccion"].forEach(clave => {
+      const id = "cfg" + clave[0].toUpperCase() + clave.slice(1);
+      $("#" + id).value = detallesEmpresa?.[clave] || "";
+    });
     const hayLogo = !!config.logo;
     $("#cfgLogoPreview").classList.toggle("hidden", !hayLogo);
     $("#btnCfgLogoQuitar").classList.toggle("hidden", !hayLogo);
@@ -389,13 +415,29 @@ const App = (() => {
 
   async function guardarConfig() {
     if (!exigir(puede("empresa_editar"))) return;
-    config.nombre = $("#cfgNombre").value.trim() || "AMB · Historia Clínica";
-    const { error } = await sb.from("configuracion").upsert({
-      id: "empresa", datos: config, actualizado_en: new Date().toISOString()
+    if (detallesEmpresa === null) { toast("No se pudieron cargar los datos de empresa. Recarga antes de guardar.", "error"); return; }
+    if (!$("#cfgCorreo").reportValidity()) return;
+    const publico = { ...config, nombre: $("#cfgNombre").value.trim() || "AMB · Historia Clínica", pie: $("#cfgPie").value.trim() };
+    const detalles = { ...detallesEmpresa };
+    ["nit", "representante", "telefono", "correo", "direccion"].forEach(clave => {
+      const id = "cfg" + clave[0].toUpperCase() + clave.slice(1);
+      detalles[clave] = $("#" + id).value.trim();
     });
-    if (error) { toast("Error al guardar: " + error.message, "error"); return; }
-    aplicarConfig();
-    toast("✔ Configuración guardada", "ok");
+    const solicitante = usuario.id;
+    const boton = $("#btnGuardarConfig");
+    boton.disabled = true;
+    try {
+      const { error } = await sb.rpc("guardar_configuracion_empresa", { config_publica: publico, detalles });
+      if (error) throw error;
+      if (usuario?.id !== solicitante) return;
+      config = publico;
+      detallesEmpresa = detalles;
+      aplicarConfig();
+      Informes.actualizarEmpresa(config.nombre, detallesEmpresa);
+      toast("✔ Configuración guardada", "ok");
+    } catch (error) {
+      if (usuario?.id === solicitante) toast("Error al guardar: " + (error.message || String(error)), "error");
+    } finally { boton.disabled = false; }
   }
 
   // ---------- Usuarios y roles ----------
@@ -551,12 +593,13 @@ const App = (() => {
   const getFormatoEditor = () => formatosEditor().find(f => f.id === formatoEditorId) || formatosEditor()[0];
   const tablaEditor = () => modoInforme ? "informes_formatos" : "formatos";
   const defaultEditor = () => modoInforme ? (parteEditorInforme === "portada" ? Portada.predeterminada() : Informes.predeterminado()) : LAYOUT_DEFAULT;
-  const fuentesEditor = () => modoInforme ? {
-    ...(parteEditorInforme === "portada" ? Portada.origenes : {
+  const fuentesEditor = () => ({
+    ...(modoInforme && parteEditorInforme === "portada" ? Portada.origenes : modoInforme ? {
       ...Object.fromEntries(formatos.flatMap(f => f.campos.filter(c => !["title","image","label","firma","foto"].includes(c.type))
         .map(c => [c.id, c.label]))), ...Informes.origenes
-    })
-  } : null;
+    } : {}),
+    ...Empresa.origenes
+  });
 
   // Convierte formatos antiguos (arreglo plano) al nuevo esquema {nombre, campos}
   function normalizar(id, layout) {
@@ -722,15 +765,22 @@ const App = (() => {
     const campos = getFormato(formatoFormId)?.campos || [];
     sheet.innerHTML = "";
     const divs = {};
+    const valoresEmpresa = Empresa.valores(config.nombre, detallesEmpresa);
     let maxY = 0;
     campos.forEach(campo => {
       const div = document.createElement("div");
-      div.className = "campo tipo-" + campo.type;
+      div.className = "campo tipo-" + (Empresa.esOrigen(campo.origen) ? "text" : campo.type);
       Object.assign(div.style, {
         left: campo.x + "px", top: campo.y + "px",
         width: campo.w + "px", height: campo.h + "px"
       });
-      div.innerHTML = Editor.contenidoCampo(campo, false);
+      if (Empresa.esOrigen(campo.origen)) {
+        const label = document.createElement("label");
+        label.textContent = campo.label;
+        div.append(label, Empresa.contenido(valoresEmpresa[campo.origen]));
+      } else {
+        div.innerHTML = Editor.contenidoCampo(campo, false);
+      }
       sheet.appendChild(div);
       divs[campo.id] = div;
       maxY = Math.max(maxY, campo.y + campo.h);
@@ -1015,6 +1065,14 @@ const App = (() => {
 
   async function verPdf() {
     if (!exigir(puede("historias_pdf"))) return;
+    const valores = [...$("#hojaFormulario").querySelectorAll(".empresa-valor")]
+      .filter(el => el.parentElement.style.display !== "none");
+    if (valores.some(el => el.dataset.empresaNoDisponible)) {
+      toast("No se cargaron los datos de empresa. Recarga antes de generar el PDF.", "error"); return;
+    }
+    if (valores.some(el => el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1)) {
+      toast("Un dato de empresa no cabe en el diseño. Amplía el campo antes de generar el PDF.", "error"); return;
+    }
     const solicitante = usuario.id;
     $("#btnImprimir").disabled = true;
     try {
@@ -1073,7 +1131,7 @@ const App = (() => {
       $("#informeDesde").value = data.desde;
       $("#informeHasta").value = data.hasta;
       $("#selInforme").value = data.formato_id;
-      await Informes.buscar(config.nombre);
+      await Informes.buscar(config.nombre, detallesEmpresa);
     } catch (error) { toast(error.message, "error"); }
     finally { abriendoInforme = false; $("#btnAbrirInforme").disabled = false; }
   }
@@ -1190,7 +1248,7 @@ const App = (() => {
     $("#btnBuscarInforme").disabled = true;
     try {
       await Informes.cargarFormatos();
-      await Informes.buscar(config.nombre);
+      await Informes.buscar(config.nombre, detallesEmpresa);
     } catch (error) { toast(error.message, "error"); }
     finally { $("#btnBuscarInforme").disabled = false; }
   }
@@ -1211,6 +1269,9 @@ const App = (() => {
     if (!exigir(puede("informes_ver"))) return;
     if (Portada.ocupada() || abriendoInforme) { toast("Espera a que terminen de cargarse los anexos.", "error"); return; }
     if (!$("#resultadoInformes").children.length) { toast("Genera primero un informe con atenciones.", "error"); return; }
+    if ($("#resultadoInformes").querySelector("[data-empresa-no-disponible]")) {
+      toast("No se cargaron los datos de empresa. Recarga antes de generar el PDF.", "error"); return;
+    }
     if ([...$("#resultadoInformes").querySelectorAll(".informe-valor:not(.informe-fotos)")]
       .some(el => el.scrollHeight > el.clientHeight + 1)) {
       toast("Hay texto que no cabe en el diseño. Amplía esos campos antes de exportar el PDF.", "error");
@@ -1244,7 +1305,6 @@ const App = (() => {
 
   // ---------- Inicio ----------
   async function init() {
-    $("#copyrightAno").textContent = new Date().getFullYear();
     $("#btnMenu").addEventListener("click", () => {
       const abierto = $("#menuPrincipal").classList.toggle("menu-abierto");
       $("#btnMenu").setAttribute("aria-expanded", String(abierto));

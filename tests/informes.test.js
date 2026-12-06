@@ -11,6 +11,7 @@ function entorno(historias) {
       this.style = {};
       this.value = "";
       this.classList = { add() {} };
+      this.dataset = {};
     }
     appendChild(el) { this.children.push(el); }
     replaceChildren() { this.children = []; }
@@ -44,7 +45,7 @@ function entorno(historias) {
       return consulta;
     } }
   });
-  for (const archivo of ["editor.js", "informes.js"])
+  for (const archivo of ["editor.js", "empresa.js", "informes.js"])
     vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "js", archivo), "utf8"), context);
   return { informes: vm.runInContext("Informes", context), elementos, db };
 }
@@ -110,4 +111,19 @@ test("expone errores y descarta consultas pendientes después de limpiar la sesi
   assert.equal(elementos.resultadoInformes.children.length, 0);
   assert.equal(elementos.selInforme.children.length, 0);
   assert.equal(elementos.btnPdfInforme.disabled, true);
+});
+
+test("muestra la configuración de empresa vigente en el informe y señala si no está disponible", async () => {
+  const { informes, elementos } = entorno([historia(1, "2026-04-15")]);
+  await informes.cargarFormatos();
+  informes.setFormatos([{ id: "empresa", nombre: "Empresa", campos: [
+    { id: "nit", type: "text", origen: "__empresa_nit", label: "NIT", x: 0, y: 0, w: 200, h: 56 }
+  ] }]);
+  elementos.selInforme.value = "empresa";
+  await informes.buscar("Empresa", { nit: "123-4" });
+  assert.equal(elementos.resultadoInformes.children[0].children[0].children[1].textContent, "123-4");
+  informes.actualizarEmpresa("Empresa", { nit: "567-8" });
+  assert.equal(elementos.resultadoInformes.children[0].children[0].children[1].textContent, "567-8");
+  informes.actualizarEmpresa("Empresa", null);
+  assert.equal(elementos.resultadoInformes.children[0].children[0].children[1].dataset.empresaNoDisponible, "true");
 });

@@ -129,15 +129,17 @@ const Portada = (() => {
     finally { pendientes--; }
   }
 
-  function campoPortada(campo, continuaciones, actualizar) {
+  function campoPortada(campo, continuaciones, actualizar, empresa) {
     const div = document.createElement("div");
-    div.className = "campo tipo-" + campo.type;
+    div.className = "campo tipo-" + (Empresa.esOrigen(campo.origen) ? "text" : campo.type);
     Object.assign(div.style, { left: campo.x + "px", top: campo.y + "px", width: campo.w + "px", height: campo.h + "px" });
     if (!campo.origen) { div.innerHTML = Editor.contenidoCampo(campo, true); return div; }
     const label = document.createElement("label");
     label.textContent = campo.label;
     div.appendChild(label);
-    if (["evento", "periodo", "presentacion", "personalizado"].includes(campo.origen)) {
+    if (Empresa.esOrigen(campo.origen)) {
+      div.appendChild(Empresa.contenido(empresa?.[campo.origen]));
+    } else if (["evento", "periodo", "presentacion", "personalizado"].includes(campo.origen)) {
       const el = document.createElement(campo.origen === "presentacion" || campo.type === "textarea" ? "textarea" : "input");
       el.setAttribute("aria-label", campo.label);
       el.value = campo.origen === "personalizado" ? (datos.campos[campo.id] || "") : (datos[campo.origen] || "");
@@ -250,7 +252,7 @@ const Portada = (() => {
     return div;
   }
 
-  function render(root, formato, actualizar) {
+  function render(root, formato, actualizar, empresa) {
     cargasFirma = [];
     const campos = formato.portada || predeterminada();
     const sheet = document.createElement("section");
@@ -258,7 +260,7 @@ const Portada = (() => {
     sheet.style.height = Math.ceil(Math.max(1056, ...campos.map(c => c.y + c.h + 24)) / 1056) * 1056 + "px";
     const continuaciones = [];
     [...campos].sort((a, b) => a.y - b.y || a.x - b.x)
-      .forEach(campo => sheet.appendChild(campoPortada(campo, continuaciones, actualizar)));
+      .forEach(campo => sheet.appendChild(campoPortada(campo, continuaciones, actualizar, empresa)));
     root.appendChild(sheet);
     continuaciones.forEach((pagina, i) => {
       const hoja = document.createElement("section");

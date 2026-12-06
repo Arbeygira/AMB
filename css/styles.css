@@ -99,7 +99,7 @@ body {
 .user-inicial { display: grid; place-items: center; width: 36px; height: 36px; flex: 0 0 36px; border-radius: 50%; background: var(--azul); color: #fff; font-weight: 700; }
 .user-nombre { max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .site-footer { margin-top: auto; padding: 14px 24px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; border-top: 1px solid var(--borde); background: #fff; color: var(--gris); }
-.site-footer small { font-size: 12px; }
+.site-footer small { font-size: 12px; white-space: pre-line; overflow-wrap: anywhere; }
 #dialogPerfil { width: min(94vw, 460px); max-height: calc(100vh - 24px); overflow-y: auto; border: 0; border-radius: 12px; padding: 22px; color: var(--texto); }
 #dialogPerfil::backdrop { background: rgba(0, 0, 0, .6); }
 .perfil-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -156,7 +156,7 @@ body {
 .panel-sep { margin-top: 20px; }
 .admin-body { padding: 18px 22px; display: flex; flex-direction: column; gap: 14px; max-width: 520px; }
 .admin-body label { font-size: 13px; font-weight: 500; }
-.admin-body input[type="text"], .admin-body input[type="email"], .admin-body select {
+.admin-body input[type="text"], .admin-body input[type="email"], .admin-body input[type="tel"], .admin-body textarea, .admin-body select {
   width: 100%;
   margin-top: 4px;
   padding: 9px 11px;

@@ -8,7 +8,7 @@ function entorno() {
   class Elemento {
     constructor(tipo) {
       this.tipo = tipo; this.children = []; this.style = {}; this.eventos = {};
-      this.className = ""; this.value = ""; this.files = [];
+      this.className = ""; this.value = ""; this.files = []; this.dataset = {};
     }
     appendChild(el) { this.children.push(el); }
     append(...els) { this.children.push(...els); }
@@ -41,7 +41,8 @@ function entorno() {
     atob: valor => Buffer.from(valor, "base64").toString("binary"), Uint8Array, Map, Set,
     FileReader: class { readAsDataURL(file) { this.result = file.data; queueMicrotask(() => this.onload()); } }
   });
-  vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "js", "portada.js"), "utf8"), context);
+  for (const archivo of ["empresa.js", "portada.js"])
+    vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "js", archivo), "utf8"), context);
   return { portada: vm.runInContext("Portada", context), Elemento, opciones: () => opciones };
 }
 
@@ -62,6 +63,20 @@ test("guarda los campos editables personalizados sin alterar los datos de las hi
   assert.equal(portada.obtener().campos.extra, "Observación de prueba");
   assert.throws(() => portada.validar({ portada: [formato.portada[0]] }), /campos personalizados/);
   portada.validar(formato);
+});
+
+test("muestra datos de empresa en la portada sin guardarlos como datos del informe", () => {
+  const { portada, Elemento } = entorno();
+  const root = new Elemento("root");
+  const formato = { portada: [
+    { id: "nit", type: "text", origen: "__empresa_nit", label: "NIT", x: 0, y: 0, w: 200, h: 56 }
+  ] };
+  portada.render(root, formato, () => {}, { __empresa_nit: "123-4" });
+  assert.equal(root.children[0].children[0].children[1].textContent, "123-4");
+  assert.equal(portada.obtener().campos.nit, undefined);
+  const sinDatos = new Elemento("root");
+  portada.render(sinDatos, formato, () => {}, { __empresa_nit: null });
+  assert.equal(sinDatos.children[0].children[0].children[1].dataset.empresaNoDisponible, "true");
 });
 
 test("restaura todas las páginas PDF y rechaza anexos sin posición en el diseño", async () => {

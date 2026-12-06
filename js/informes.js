@@ -64,6 +64,7 @@ const Informes = (() => {
       documento: historia.paciente_documento || d.documento || "",
       fecha_consulta: fecha(d.fecha_consulta),
       empresa: contexto.empresa,
+      ...Empresa.valores(contexto.empresa, contexto.detalles),
       rango: `${fecha(contexto.desde)} - ${fecha(contexto.hasta)}`,
       resumen: ["motivo", "enfermedad_actual", "diagnostico", "plan"]
         .filter(k => d[k]).map(k => `${ORIGENES[k]}: ${d[k]}`).join("\n\n") || "Sin resumen registrado.",
@@ -73,7 +74,7 @@ const Informes = (() => {
   }
   function crearCampo(campo, datos) {
     const div = document.createElement("div");
-    div.className = "campo tipo-" + campo.type;
+    div.className = "campo tipo-" + (Empresa.esOrigen(campo.origen) ? "text" : campo.type);
     Object.assign(div.style, { left: campo.x + "px", top: campo.y + "px", width: campo.w + "px", height: campo.h + "px" });
     if (!campo.origen) {
       // Titulos, logo y pie fijos utilizan el mismo renderizador que las historias.
@@ -85,6 +86,10 @@ const Informes = (() => {
     label.textContent = campo.label;
     div.appendChild(label);
     const valor = datos[campo.origen];
+    if (Empresa.esOrigen(campo.origen)) {
+      div.appendChild(Empresa.contenido(valor));
+      return div;
+    }
     const contenido = document.createElement("div");
     contenido.className = "informe-valor";
     if (Array.isArray(valor)) {
@@ -109,7 +114,7 @@ const Informes = (() => {
     const formato = seleccionado();
     if (!contexto || !formato) return;
     const altura = Math.ceil(Math.max(1056, ...formato.campos.map(c => c.y + c.h + 24)) / 1056) * 1056;
-    if (typeof Portada !== "undefined") Portada.render(root, formato, render);
+    if (typeof Portada !== "undefined") Portada.render(root, formato, render, Empresa.valores(contexto.empresa, contexto.detalles));
     registros.forEach(historia => {
       const sheet = document.createElement("section");
       sheet.id = "informe_atencion_" + historia.id;
@@ -129,7 +134,7 @@ const Informes = (() => {
     if ([...root.querySelectorAll(".informe-valor:not(.informe-fotos)")].some(el => el.scrollHeight > el.clientHeight + 1))
       $("estadoInformes").textContent += " Hay texto que no cabe: amplía los campos en el diseño antes de exportar PDF.";
   }
-  async function buscar(empresa) {
+  async function buscar(empresa, detalles = null) {
     const desde = $("informeDesde").value, hasta = $("informeHasta").value;
     if (!desde || !hasta || desde > hasta) throw new Error("Selecciona un rango de fechas válido (desde no puede ser posterior a hasta).");
     const actual = ++consulta;
@@ -154,7 +159,13 @@ const Informes = (() => {
       if (data.length < 100) break;
     }
     registros = lista;
-    contexto = { desde, hasta, empresa };
+    contexto = { desde, hasta, empresa, detalles };
+    render();
+  }
+  function actualizarEmpresa(empresa, detalles) {
+    if (!contexto) return;
+    contexto.empresa = empresa;
+    contexto.detalles = detalles;
     render();
   }
   function init() {
@@ -165,5 +176,5 @@ const Informes = (() => {
     $("selInforme").addEventListener("change", render);
   }
   return { init, limpiar, cargarFormatos, formatos: () => formatos, setFormatos, seleccionado, predeterminado,
-    contexto: () => contexto, origenes: ORIGENES, buscar, render };
+    contexto: () => contexto, origenes: ORIGENES, buscar, render, actualizarEmpresa };
 })();

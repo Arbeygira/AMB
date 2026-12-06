@@ -7,7 +7,7 @@
   <link rel="icon" id="favicon" href="favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=11" />
+  <link rel="stylesheet" href="css/styles.css?v=12" />
 </head>
 <body>
   <header class="topbar">
@@ -20,7 +20,7 @@
     <nav class="tabs" id="menuPrincipal" aria-label="Navegación principal">
       <button class="tab active" data-view="lista">📋 Historias</button>
       <button class="tab hidden" data-view="formulario" id="tabNueva">📝 Nueva Historia</button>
-      <button class="tab hidden" data-view="informes" id="tabInformes">Informes</button>
+      <button class="tab hidden" data-view="informes" id="tabInformes">📊 Informes</button>
       <button class="tab hidden" data-view="editor" id="tabEditor">🎨 Editor de Formato</button>
       <button class="tab hidden" data-view="admin" id="tabAdmin">⚙️ Administración</button>
     </nav>
@@ -168,7 +168,7 @@
               <option value="foto">Fotos (subir / tomar con cámara)</option>
             </select>
           </label>
-          <label id="propOrigenWrap" class="hidden">Dato del informe
+          <label id="propOrigenWrap" class="hidden">Origen del dato
             <select id="propOrigen"><option value="">Texto/logo fijo (sin dato)</option></select>
           </label>
           <label id="propOpcionesWrap" class="hidden">Opciones (separadas por coma)
@@ -205,13 +205,33 @@
         <label>Nombre de la aplicación / empresa
           <input id="cfgNombre" type="text" placeholder="AMB · Historia Clínica" />
         </label>
+        <label>NIT
+          <input id="cfgNit" type="text" autocomplete="off" />
+        </label>
+        <label>Representante legal
+          <input id="cfgRepresentante" type="text" autocomplete="off" />
+        </label>
+        <div class="crear-grid">
+          <label>Teléfono
+            <input id="cfgTelefono" type="tel" autocomplete="tel" />
+          </label>
+          <label>Correo de contacto
+            <input id="cfgCorreo" type="email" autocomplete="email" />
+          </label>
+        </div>
+        <label>Dirección
+          <input id="cfgDireccion" type="text" autocomplete="street-address" />
+        </label>
+        <label>Texto del pie de página web
+          <textarea id="cfgPie" rows="3" placeholder="Dejar vacío para usar los derechos de autor predeterminados"></textarea>
+        </label>
         <div class="cfg-logo-row">
           <img id="cfgLogoPreview" class="cfg-logo-preview hidden" alt="Logo" />
           <button class="btn" id="btnCfgLogo" type="button">📷 Subir logo…</button>
           <button class="btn danger small hidden" id="btnCfgLogoQuitar" type="button">Quitar logo</button>
           <input type="file" id="inpCfgLogo" accept="image/*" class="hidden" />
         </div>
-        <p class="muted">El nombre y el logo aparecen en la barra superior y en la pantalla de inicio de sesión. El logo también se usa como favicon (ícono de la pestaña).</p>
+        <p class="muted">El nombre, logo y pie web son públicos. Los demás datos están disponibles para usuarios autorizados y pueden agregarse a los diseños de historias e informes.</p>
         <button class="btn primary" id="btnGuardarConfig">💾 Guardar configuración</button>
       </div>
     </div>
@@ -275,7 +295,7 @@
     <div class="conn-status" id="connStatus" title="Estado de conexión con Supabase" role="status">
       <span class="dot"></span><span class="conn-text">Conectando…</span>
     </div>
-    <small>© <span id="copyrightAno"></span> <span id="copyrightEmpresa">AMB · Historia Clínica</span>. Todos los derechos reservados.</small>
+    <small id="textoPie">© AMB · Historia Clínica. Todos los derechos reservados.</small>
   </footer>
 
   <!-- ============ PANTALLA DE INICIO DE SESIÓN ============ -->
@@ -337,12 +357,13 @@
   <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
-  <script src="js/config.js?v=11"></script>
-  <script src="js/layout-default.js?v=11"></script>
-  <script src="js/editor.js?v=11"></script>
-  <script src="js/pdf.js?v=11"></script>
-  <script src="js/portada.js?v=11"></script>
-  <script src="js/informes.js?v=11"></script>
-  <script src="js/app.js?v=11"></script>
+  <script src="js/config.js?v=12"></script>
+  <script src="js/layout-default.js?v=12"></script>
+  <script src="js/editor.js?v=12"></script>
+  <script src="js/empresa.js?v=12"></script>
+  <script src="js/pdf.js?v=12"></script>
+  <script src="js/portada.js?v=12"></script>
+  <script src="js/informes.js?v=12"></script>
+  <script src="js/app.js?v=12"></script>
 </body>
 </html>

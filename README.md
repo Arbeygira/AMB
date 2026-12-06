@@ -34,7 +34,8 @@ Aplicación web de **historia clínica** con **editor visual del formato** (arra
   - **Roles personalizados**: el administrador crea/edita roles con permisos para crear historias, visualizar PDF, administrar formatos, configurar la empresa, **consultar informes** y **editar diseños de informes**. Editar/eliminar historias y gestionar usuarios/roles permanecen exclusivos del administrador.
   - Rol **pendiente**: sin acceso (cualquier cuenta creada por fuera de la app queda bloqueada hasta que el admin la apruebe).
   - La seguridad se aplica también en la base de datos (políticas RLS): sin sesión aprobada no hay acceso a historias ni formatos.
-- 🏢 **Configuración de la empresa** (pestaña Administración, solo admin): nombre de la aplicación y logo propios, que aparecen en la barra superior, la pantalla de login y como favicon.
+- 🏢 **Configuración de la empresa** (Administración, para usuarios con permiso de configurar empresa): nombre, logo, NIT, representante legal, teléfono, correo y dirección. El nombre, logo y texto personalizado del pie web son públicos; los demás datos solo están disponibles para usuarios autorizados. Si dejas el pie vacío se muestran los derechos de autor predeterminados.
+  - En el editor de historias y en las secciones Atención o Portada del editor de informes, agrega un campo y selecciona su dato de empresa en **Origen del dato**. No cambia los diseños existentes. Los datos se muestran en el documento y su PDF, pero no se guardan dentro de la historia o del informe: se usa la configuración vigente al generar o abrir el documento.
 - **Mi perfil**: cada usuario autorizado puede cambiar su nombre y contraseña desde el botón de perfil. Para cambiar la contraseña se solicita la actual; el correo y el rol permanecen bajo control del administrador. Supabase puede requerir autenticación reciente según su configuración.
 - 📱 **Responsive**: en pantallas pequeñas el menú se despliega, el perfil muestra una inicial y la hoja se escala automáticamente. El estado de conexión y los derechos de autor aparecen en el pie de página.
 
@@ -52,6 +53,7 @@ Aplicación web de **historia clínica** con **editor visual del formato** (arra
 8. Ejecuta [`sql/actualizacion-05.sql`](sql/actualizacion-05.sql) para crear el rol Dueño y guardar informes completos. Si ya existe un rol con id `dueno`, la migración se detiene sin cambiarlo: revisa ese rol antes de continuar. El administrador asigna el nuevo rol desde Administración. Los informes guardados solo son accesibles al administrador y al Dueño.
 9. Ejecuta [`sql/actualizacion-06.sql`](sql/actualizacion-06.sql) para impedir que se elimine un diseño usado por informes guardados.
 10. Ejecuta [`sql/actualizacion-07.sql`](sql/actualizacion-07.sql) para permitir que cada usuario autorizado actualice únicamente su propio nombre. Sin esta migración, cambiar el nombre mostrará un error; el rol y el correo no son editables desde el perfil.
+11. Ejecuta [`sql/actualizacion-08.sql`](sql/actualizacion-08.sql) para proteger los datos de contacto y habilitar el guardado atómico de la configuración de empresa. No almacenes información privada en el pie web, que es público.
 
 ### Función de administración de usuarios (obligatoria para crear/eliminar cuentas)
 
@@ -85,6 +87,7 @@ css/styles.css          → Estilos
 js/config.js            → URL y clave pública de Supabase
 js/layout-default.js    → Formato por defecto de la historia clínica
 js/editor.js            → Editor drag & drop del formato
+js/empresa.js           → Datos de empresa disponibles en los diseños
 js/informes.js          → Informes por fechas, datos y diseños independientes
 js/portada.js           → Portada editable, firma y anexos del informe
 js/pdf.js               → Visor y exportación PDF de historias e informes
@@ -98,7 +101,7 @@ Cuando quieras pasar a Hostinger, sube la página, los estilos, scripts y favico
 
 ## Validación
 
-Con Node.js, ejecuta `node --test tests/informes.test.js tests/portada.test.js tests/perfil.test.js` para comprobar informes, portada y edición del perfil sin conectarse a Supabase.
+Con Node.js, ejecuta `node --test tests/informes.test.js tests/portada.test.js tests/perfil.test.js tests/empresa.test.js` para comprobar informes, portada, perfil y configuración de empresa sin conectarse a Supabase.
 
 ## Seguridad
 
