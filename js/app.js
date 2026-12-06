@@ -10,12 +10,26 @@ const App = (() => {
   let online = false;        // hay conexión con Supabase
   let usuario = null;        // usuario autenticado (Supabase Auth)
   let perfil = null;         // {rol, nombre} del usuario
+  let roles = [];
+  let rolEditando = null;
+  const permisosDisponibles = {
+    historias_crear: "Crear historias", historias_pdf: "Visualizar PDF",
+    formatos_editar: "Administrar formatos", empresa_editar: "Configurar empresa"
+  };
   let appIniciada = false;   // ya se cargaron datos tras iniciar sesión
   let config = { nombre: "AMB · Historia Clínica", logo: "" };
 
   // ---------- Utilidades ----------
   const $ = sel => document.querySelector(sel);
   const esc = Editor.esc;
+  const esAdmin = () => !!usuario && perfil?.rol === "admin";
+  const puede = permiso => !!usuario && !!perfil && perfil.rol !== "pendiente" &&
+    (esAdmin() || roles.find(r => r.id === perfil.rol)?.permisos?.[permiso] === true);
+  function exigir(autorizado) {
+    if (!autorizado) toast("No tienes permiso para esta acción.", "error");
+    return autorizado;
+  }
+  const soloLectura = () => !!historiaId && !esAdmin();
 
   function toast(msg, tipo = "") {
     const t = $("#toast");
@@ -34,6 +48,9 @@ const App = (() => {
 
   // ---------- Navegación entre vistas ----------
   function mostrarVista(nombre) {
+    if (!exigir(nombre === "editor" ? puede("formatos_editar") :
+      nombre === "admin" ? esAdmin() || puede("empresa_editar") :
+      nombre === "formulario" ? !!usuario && !!perfil : true)) return;
     document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
     document.querySelectorAll(".tab").forEach(t =>
       t.classList.toggle("active", t.dataset.view === nombre));
@@ -73,6 +90,15 @@ const App = (() => {
       perfil = null;
       appIniciada = false;
       historias = [];
+      formatos = [];
+      roles = [];
+      historiaId = null;
+      $("#hojaFormulario").replaceChildren();
+      $("#hojaEditor").replaceChildren();
+      $("#tablaHistorias tbody").replaceChildren();
+      $("#tablaUsuarios tbody").replaceChildren();
+      $("#visorPdf").close();
+      Pdf.cerrar();
       $("#loginOverlay").classList.remove("hidden");
       $("#userChip").classList.add("hidden");
       setConexion("", "Esperando inicio de sesión");
@@ -95,18 +121,28 @@ const App = (() => {
   }
 
   async function cargarPerfil() {
-    let data = null;
-    try {
-      const resp = await sb.from("perfiles").select("*").eq("id", usuario.id).maybeSingle();
-      data = resp.data;
-    } catch (e) { /* tabla aún no creada */ }
-    perfil = data || { rol: "profesional", nombre: usuario.email };
+    const { data, error } = await sb.from("perfiles").select("*").eq("id", usuario.id).maybeSingle();
+    if (error || !data) {
+      mostrarErrorLogin("No se pudo cargar tu perfil. " + (error?.message || "Solicita ayuda al administrador."));
+      $("#loginOverlay").classList.remove("hidden");
+      appIniciada = false;
+      return false;
+    }
+    perfil = data;
     if (perfil.rol === "pendiente") {
       // Cuenta sin aprobar: se cierra la sesión y se informa
       mostrarErrorLogin("Tu cuenta está pendiente de aprobación por el administrador.", true);
       await sb.auth.signOut();
       return false;
     }
+    const { data: lista, error: errorRoles } = await sb.from("roles").select("*").order("nombre");
+    if (errorRoles) {
+      mostrarErrorLogin("No se pudieron cargar los permisos: " + errorRoles.message);
+      $("#loginOverlay").classList.remove("hidden");
+      appIniciada = false;
+      return false;
+    }
+    roles = lista;
     $("#userNombre").textContent =
       (perfil.nombre || usuario.email) + (perfil.rol === "admin" ? " · admin" : "");
     $("#userChip").classList.remove("hidden");
@@ -115,10 +151,12 @@ const App = (() => {
   }
 
   function aplicarRol() {
-    const esAdmin = !!usuario && perfil && perfil.rol === "admin";
-    $("#tabEditor").classList.toggle("hidden", !esAdmin);
-    $("#tabAdmin").classList.toggle("hidden", !esAdmin);
-    if (!esAdmin) {
+    $("#tabEditor").classList.toggle("hidden", !puede("formatos_editar"));
+    $("#tabAdmin").classList.toggle("hidden", !esAdmin() && !puede("empresa_editar"));
+    $("#tabNueva").classList.toggle("hidden", !puede("historias_crear"));
+    $("#btnNueva").classList.toggle("hidden", !puede("historias_crear"));
+    $("#listaVacia button").classList.toggle("hidden", !puede("historias_crear"));
+    if (!esAdmin() && !puede("formatos_editar") && !puede("empresa_editar")) {
       if ($("#view-editor").classList.contains("active") ||
           $("#view-admin").classList.contains("active")) {
         mostrarVista("lista");
@@ -156,7 +194,8 @@ const App = (() => {
   }
 
   async function salir() {
-    await sb.auth.signOut();
+    const { error } = await sb.auth.signOut();
+    if (error) toast("No se pudo cerrar la sesión: " + error.message, "error");
   }
 
   // ---------- Configuración de la empresa ----------
@@ -184,15 +223,22 @@ const App = (() => {
   }
 
   function abrirAdmin() {
+    $("#panelEmpresa").classList.toggle("hidden", !puede("empresa_editar"));
+    $("#panelUsuarios").classList.toggle("hidden", !esAdmin());
+    $("#panelRoles").classList.toggle("hidden", !esAdmin());
     $("#cfgNombre").value = config.nombre;
     const hayLogo = !!config.logo;
     $("#cfgLogoPreview").classList.toggle("hidden", !hayLogo);
     $("#btnCfgLogoQuitar").classList.toggle("hidden", !hayLogo);
     if (hayLogo) $("#cfgLogoPreview").src = config.logo;
-    cargarUsuarios();
+    if (esAdmin()) {
+      renderRoles();
+      cargarUsuarios();
+    }
   }
 
   async function guardarConfig() {
+    if (!exigir(puede("empresa_editar"))) return;
     config.nombre = $("#cfgNombre").value.trim() || "AMB · Historia Clínica";
     const { error } = await sb.from("configuracion").upsert({
       id: "empresa", datos: config, actualizado_en: new Date().toISOString()
@@ -204,6 +250,7 @@ const App = (() => {
 
   // ---------- Usuarios y roles ----------
   async function crearUsuario() {
+    if (!exigir(esAdmin())) return;
     const nombre = $("#nuNombre").value.trim();
     const email = $("#nuEmail").value.trim();
     const pass = $("#nuPass").value;
@@ -212,33 +259,23 @@ const App = (() => {
     if (pass.length < 6) { toast("La contraseña debe tener al menos 6 caracteres", "error"); return; }
     $("#btnCrearUsuario").disabled = true;
     try {
-      // Cliente temporal: crea la cuenta SIN afectar la sesión del administrador
-      const sbTemp = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
-        auth: { persistSession: false, autoRefreshToken: false, storageKey: "amb-temp" }
-      });
-      const { data, error } = await sbTemp.auth.signUp({
-        email, password: pass, options: { data: { nombre } }
-      });
-      if (error) { toast("Error: " + traducirErrorAuth(error.message), "error"); return; }
-      // El trigger lo deja 'pendiente'; el admin le asigna el rol elegido
-      const nuevoId = data.user && data.user.id;
-      if (nuevoId) {
-        const { error: e2 } = await sb.from("perfiles").update({ rol, nombre }).eq("id", nuevoId);
-        if (e2) { toast("Usuario creado, pero no se pudo asignar el rol: " + e2.message, "error"); }
-      }
+      await gestionarUsuario({ action: "create", nombre, email, password: pass, rol });
       toast(`✔ Usuario ${email} creado con rol ${rol}`, "ok");
       $("#nuNombre").value = ""; $("#nuEmail").value = ""; $("#nuPass").value = "";
       cargarUsuarios();
+    } catch (error) {
+      toast(error.message, "error");
     } finally {
       $("#btnCrearUsuario").disabled = false;
     }
   }
 
   async function cargarUsuarios() {
+    if (!exigir(esAdmin())) return;
     const { data, error } = await sb.from("perfiles").select("*").order("creado_en");
     const tbody = $("#tablaUsuarios tbody");
     if (error) {
-      tbody.innerHTML = `<tr><td colspan="4" class="muted">No se pudieron cargar los usuarios: ${esc(error.message)}. ¿Ejecutaste sql/actualizacion-01.sql?</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="5" class="muted">No se pudieron cargar los usuarios: ${esc(error.message)}</td></tr>`;
       return;
     }
     tbody.innerHTML = (data || []).map(u => `
@@ -247,23 +284,110 @@ const App = (() => {
         <td>${esc(u.email || "—")}</td>
         <td>
           <select class="sel-rol" onchange="App.cambiarRol('${u.id}', this.value)" ${u.id === usuario.id ? "disabled title=\"No puedes cambiar tu propio rol\"" : ""}>
-            <option value="profesional" ${u.rol === "profesional" ? "selected" : ""}>profesional</option>
-            <option value="admin" ${u.rol === "admin" ? "selected" : ""}>admin</option>
-            <option value="pendiente" ${u.rol === "pendiente" ? "selected" : ""}>pendiente (sin acceso)</option>
+            ${roles.map(r => `<option value="${esc(r.id)}" ${r.id === u.rol ? "selected" : ""}>${esc(r.nombre)}</option>`).join("")}
           </select>
         </td>
         <td>${fecha(u.creado_en)}</td>
+        <td><button class="btn small danger" onclick="App.eliminarUsuario('${u.id}')" ${u.id === usuario.id ? "disabled" : ""}>Eliminar usuario</button></td>
       </tr>`).join("");
   }
 
   async function cambiarRol(id, rol) {
-    const { error } = await sb.from("perfiles").update({ rol }).eq("id", id);
+    if (!exigir(esAdmin() && id !== usuario.id)) return;
+    const { error } = await sb.from("perfiles").update({ rol }).eq("id", id).select("id").single();
     if (error) {
       toast("Error al cambiar el rol: " + error.message, "error");
       cargarUsuarios();
       return;
     }
     toast("✔ Rol actualizado", "ok");
+  }
+
+  async function gestionarUsuario(body) {
+    const { data, error } = await sb.functions.invoke("manage-users", { body });
+    if (error) {
+      let mensaje = error.message;
+      if (error.context instanceof Response) {
+        const respuesta = await error.context.text();
+        try { mensaje = JSON.parse(respuesta).error || mensaje; }
+        catch { mensaje = respuesta || mensaje; }
+      }
+      throw new Error("No se pudo gestionar el usuario: " + mensaje + ". Verifica la función manage-users en Supabase.");
+    }
+    if (!data?.success) throw new Error(data?.error || "Supabase no confirmó la operación.");
+  }
+
+  async function eliminarUsuario(id) {
+    if (!exigir(esAdmin() && id !== usuario.id)) return;
+    if (!confirm("¿Eliminar definitivamente esta cuenta? Sus historias se conservarán.")) return;
+    try {
+      await gestionarUsuario({ action: "delete", id });
+      toast("Usuario eliminado", "ok");
+      await cargarUsuarios();
+    } catch (error) { toast(error.message, "error"); }
+  }
+
+  function renderRoles() {
+    const seleccionado = $("#nuRol").value || "profesional";
+    $("#nuRol").innerHTML = roles.filter(r => r.id !== "pendiente")
+      .map(r => `<option value="${esc(r.id)}">${esc(r.nombre)}</option>`).join("");
+    $("#nuRol").value = roles.some(r => r.id === seleccionado) ? seleccionado : "profesional";
+    $("#tablaRoles tbody").innerHTML = roles.map(r => `<tr>
+      <td>${esc(r.nombre)}</td>
+      <td>${r.id === "admin" ? "Todos (exclusivo administrador)" :
+        Object.keys(permisosDisponibles).filter(p => r.permisos[p]).map(p => permisosDisponibles[p]).join(", ") || "Sin acceso"}</td>
+      <td>${!["admin","pendiente"].includes(r.id) ? `<button class="btn small" onclick="App.editarRol('${r.id}')">Editar</button>` : ""}
+      ${!["admin","profesional","pendiente"].includes(r.id) ? `<button class="btn small danger" onclick="App.eliminarRol('${r.id}')">Eliminar</button>` : ""}</td>
+    </tr>`).join("");
+  }
+
+  function editarRol(id) {
+    if (!exigir(esAdmin())) return;
+    const r = roles.find(r => r.id === id);
+    rolEditando = id;
+    $("#rolNombre").value = r.nombre;
+    ["Crear","Pdf","Formatos","Empresa"].forEach((s, i) => {
+      $("#rol" + s).checked = r.permisos[Object.keys(permisosDisponibles)[i]] === true;
+    });
+  }
+
+  async function guardarRol(e) {
+    e.preventDefault();
+    if (!exigir(esAdmin())) return;
+    if ($("#rolCrear").checked && !$("#rolPdf").checked) {
+      toast("Un rol que crea historias también debe poder visualizar su PDF.", "error");
+      return;
+    }
+    const registro = { id: rolEditando || "rol_" + crypto.randomUUID().replace(/-/g, ""),
+      nombre: $("#rolNombre").value.trim(), permisos: {
+        historias_crear: $("#rolCrear").checked, historias_pdf: $("#rolPdf").checked,
+        formatos_editar: $("#rolFormatos").checked, empresa_editar: $("#rolEmpresa").checked
+      } };
+    const consulta = rolEditando ? sb.from("roles").update(registro).eq("id", rolEditando) :
+      sb.from("roles").insert(registro);
+    const { data, error } = await consulta.select().single();
+    if (error) { toast("No se pudo guardar el rol: " + error.message, "error"); return; }
+    roles = roles.filter(r => r.id !== data.id).concat(data);
+    nuevoRol();
+    renderRoles();
+    cargarUsuarios();
+    toast("Rol guardado", "ok");
+  }
+
+  function nuevoRol() {
+    rolEditando = null;
+    $("#formRol").reset();
+  }
+
+  async function eliminarRol(id) {
+    if (!exigir(esAdmin())) return;
+    if (!confirm("¿Eliminar este rol? No se puede eliminar si tiene usuarios asignados.")) return;
+    const { error } = await sb.from("roles").delete().eq("id", id).select("id").single();
+    if (error) { toast("No se pudo eliminar el rol: " + error.message, "error"); return; }
+    roles = roles.filter(r => r.id !== id);
+    nuevoRol();
+    renderRoles();
+    toast("Rol eliminado", "ok");
   }
 
   // ---------- Gestión de formatos (varios diseños guardados) ----------
@@ -352,6 +476,7 @@ const App = (() => {
   }
 
   async function eliminarFormato() {
+    if (!exigir(puede("formatos_editar"))) return;
     const f = getFormato(formatoEditorId);
     if (!confirm(`¿Eliminar el formato "${f.nombre}"?`)) return;
     if (online) {
@@ -370,6 +495,7 @@ const App = (() => {
   }
 
   async function guardarFormato() {
+    if (!exigir(puede("formatos_editar"))) return;
     commitEditor();
     const f = getFormato(formatoEditorId);
     syncSelectores();
@@ -437,6 +563,11 @@ const App = (() => {
       if (e.target.type === "checkbox") actualizarCondicionales();
     };
     actualizarCondicionales();
+    sheet.classList.toggle("solo-lectura", soloLectura());
+    if (soloLectura()) sheet.querySelectorAll("input,select,textarea,button").forEach(el => { el.disabled = true; });
+    $("#btnGuardarHistoria").classList.toggle("hidden", soloLectura() || !puede("historias_crear"));
+    $("#selFormatoForm").disabled = soloLectura();
+    $("#btnImprimir").classList.toggle("hidden", !puede("historias_pdf"));
     ajustarEscala();
   }
 
@@ -573,6 +704,11 @@ const App = (() => {
 
   // ---------- CRUD de historias ----------
   async function cargarHistorias() {
+    if (!puede("historias_pdf")) {
+      historias = [];
+      renderLista();
+      return;
+    }
     if (!online) { renderLista(); return; }
     const { data, error } = await sb.from("historias_clinicas")
       .select("id, paciente_nombre, paciente_documento, creado_en, actualizado_en")
@@ -600,8 +736,8 @@ const App = (() => {
         <td>${fecha(h.creado_en)}</td>
         <td>${fecha(h.actualizado_en)}</td>
         <td class="t-right">
-          <button class="btn small" onclick="App.abrirHistoria('${h.id}')">✏️ Abrir</button>
-          <button class="btn small danger" onclick="App.eliminarHistoria('${h.id}')">🗑</button>
+          <button class="btn small" onclick="App.abrirHistoria('${h.id}')">${esAdmin() ? "Editar" : "Ver PDF"}</button>
+          ${esAdmin() ? `<button class="btn small danger" onclick="App.eliminarHistoria('${h.id}')">Eliminar</button>` : ""}
         </td>
       </tr>`).join("");
     $("#listaVacia").classList.toggle("hidden", filtradas.length > 0);
@@ -610,6 +746,7 @@ const App = (() => {
   const fecha = iso => iso ? new Date(iso).toLocaleString("es-CO", { dateStyle: "medium", timeStyle: "short" }) : "—";
 
   function nuevaHistoria() {
+    if (!exigir(puede("historias_crear"))) return;
     historiaId = null;
     $("#formTitulo").textContent = "Nueva historia clínica";
     mostrarVista("formulario");
@@ -617,6 +754,7 @@ const App = (() => {
   }
 
   async function abrirHistoria(id) {
+    if (!exigir(puede("historias_pdf"))) return;
     const { data, error } = await sb.from("historias_clinicas")
       .select("*").eq("id", id).single();
     if (error) { toast("Error: " + error.message, "error"); return; }
@@ -628,9 +766,15 @@ const App = (() => {
     syncSelectores();
     mostrarVista("formulario");
     renderFormulario(data.datos || {});
+    if (!esAdmin()) {
+      await verPdf();
+      mostrarVista("lista");
+    }
   }
 
   async function guardarHistoria() {
+    if (!exigir(historiaId ? esAdmin() : puede("historias_crear"))) return;
+    if ($("#btnGuardarHistoria").disabled) return;
     const datos = leerFormulario();
     datos._formato = formatoFormId; // recuerda el formato usado
     if (!datos.nombre && !datos.documento) {
@@ -647,36 +791,55 @@ const App = (() => {
       paciente_documento: datos.documento || "",
       actualizado_en: new Date().toISOString()
     };
-    let resp;
-    if (historiaId) {
-      resp = await sb.from("historias_clinicas").update(registro).eq("id", historiaId).select("id").single();
-    } else {
-      resp = await sb.from("historias_clinicas").insert(registro).select("id").single();
-    }
-    if (resp.error) {
-      toast("Error al guardar: " + resp.error.message, "error");
-    } else {
-      historiaId = resp.data.id;
-      $("#formTitulo").textContent = "Historia de " + (registro.paciente_nombre || "(sin nombre)");
-      toast("✔ Historia guardada correctamente", "ok");
-    }
+    $("#btnGuardarHistoria").disabled = true;
+    try {
+      let resp;
+      if (historiaId) {
+        resp = await sb.from("historias_clinicas").update(registro).eq("id", historiaId).select("id").single();
+      } else {
+        resp = await sb.from("historias_clinicas").insert(registro).select("id").single();
+      }
+      if (resp.error) {
+        toast("Error al guardar: " + resp.error.message, "error");
+      } else {
+        historiaId = resp.data.id;
+        $("#formTitulo").textContent = "Historia de " + (registro.paciente_nombre || "(sin nombre)");
+        toast("✔ Historia guardada correctamente", "ok");
+        if (!esAdmin()) mostrarVista("lista");
+      }
+    } finally { $("#btnGuardarHistoria").disabled = false; }
   }
 
   async function eliminarHistoria(id) {
+    if (!exigir(esAdmin())) return;
     if (!confirm("¿Eliminar esta historia clínica? Esta acción no se puede deshacer.")) return;
-    const { error } = await sb.from("historias_clinicas").delete().eq("id", id);
+    const { error } = await sb.from("historias_clinicas").delete().eq("id", id).select("id").single();
     if (error) { toast("Error: " + error.message, "error"); return; }
     toast("Historia eliminada", "ok");
     cargarHistorias();
   }
 
+  async function verPdf() {
+    if (!exigir(puede("historias_pdf"))) return;
+    const solicitante = usuario.id;
+    $("#btnImprimir").disabled = true;
+    try {
+      await Pdf.mostrar($("#hojaFormulario"));
+      if (usuario?.id !== solicitante) $("#visorPdf").close();
+    }
+    catch (error) { toast("No se pudo generar el PDF: " + error.message, "error"); }
+    finally { $("#btnImprimir").disabled = false; }
+  }
+
   // ---------- Inicio ----------
   async function init() {
     document.querySelectorAll(".tab").forEach(t =>
-      t.addEventListener("click", () => mostrarVista(t.dataset.view)));
+      t.addEventListener("click", () => t.dataset.view === "formulario" ? nuevaHistoria() : mostrarVista(t.dataset.view)));
     $("#btnNueva").addEventListener("click", nuevaHistoria);
     $("#btnGuardarHistoria").addEventListener("click", guardarHistoria);
-    $("#btnImprimir").addEventListener("click", () => window.print());
+    $("#btnImprimir").addEventListener("click", verPdf);
+    $("#cerrarPdf").addEventListener("click", () => $("#visorPdf").close());
+    $("#visorPdf").addEventListener("close", Pdf.cerrar);
     $("#buscador").addEventListener("input", renderLista);
     $("#btnGuardarFormato").addEventListener("click", guardarFormato);
     $("#btnRestablecer").addEventListener("click", restablecerFormato);
@@ -698,6 +861,8 @@ const App = (() => {
     $("#btnSalir").addEventListener("click", salir);
     // Administración
     $("#btnCrearUsuario").addEventListener("click", crearUsuario);
+    $("#formRol").addEventListener("submit", guardarRol);
+    $("#btnCancelarRol").addEventListener("click", nuevoRol);
     $("#btnGuardarConfig").addEventListener("click", guardarConfig);
     $("#btnCfgLogo").addEventListener("click", () => $("#inpCfgLogo").click());
     $("#inpCfgLogo").addEventListener("change", () => {
@@ -723,12 +888,14 @@ const App = (() => {
     cargarConfig(); // visible también sin sesión (pantalla de login)
 
     // Sesión de Supabase Auth
-    sb.auth.onAuthStateChange((_evento, sesion) => manejarSesion(sesion));
+    sb.auth.onAuthStateChange((_evento, sesion) => {
+      setTimeout(() => manejarSesion(sesion), 0);
+    });
     const { data } = await sb.auth.getSession();
     manejarSesion(data ? data.session : null);
   }
 
   document.addEventListener("DOMContentLoaded", init);
 
-  return { nuevaHistoria, abrirHistoria, eliminarHistoria, cambiarRol };
+  return { nuevaHistoria, abrirHistoria, eliminarHistoria, cambiarRol, eliminarUsuario, editarRol, eliminarRol };
 })();

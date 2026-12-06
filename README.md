@@ -6,8 +6,8 @@ Aplicación web de **historia clínica** con **editor visual del formato** (arra
 
 ## Funcionalidades
 
-- 📋 **Listado de historias**: búsqueda por nombre o documento, abrir, editar y eliminar.
-- 📝 **Formulario de historia clínica**: datos del paciente, consulta, antecedentes, signos vitales, examen físico, diagnóstico y plan. Impresión en tamaño carta (`🖨️ Imprimir`). Selector de formato para elegir el diseño con el que se diligencia cada historia.
+- 📋 **Listado de historias**: búsqueda por nombre o documento. Solo administradores editan/eliminan historias guardadas; los demás las consultan en un visor PDF con descarga.
+- 📝 **Formulario de historia clínica**: datos del paciente, consulta, antecedentes, signos vitales, examen físico, diagnóstico y plan. PDF tamaño carta con fotos y firmas (`Ver PDF`). Selector de formato para elegir el diseño con el que se diligencia cada historia.
 - 🎨 **Editor de formato**: 
   - Arrastra cualquier campo con el mouse para cambiar su posición.
   - Redimensiona con el borde derecho (ancho) e inferior (alto).
@@ -23,7 +23,8 @@ Aplicación web de **historia clínica** con **editor visual del formato** (arra
 - 🔐 **Inicio de sesión y roles** (Supabase Auth):
   - Solo el **administrador crea los usuarios** desde la pestaña Administración (no hay registro público).
   - Rol **admin**: gestiona formatos, configuración de la empresa y usuarios.
-  - Rol **profesional**: crea y edita historias clínicas.
+  - Rol **profesional**: crea historias nuevas y visualiza PDF; no puede modificar ni eliminar historias guardadas.
+  - **Roles personalizados**: el administrador crea/edita roles con permisos para crear historias, visualizar PDF, administrar formatos y configurar la empresa. Editar/eliminar historias y gestionar usuarios/roles permanecen exclusivos del administrador.
   - Rol **pendiente**: sin acceso (cualquier cuenta creada por fuera de la app queda bloqueada hasta que el admin la apruebe).
   - La seguridad se aplica también en la base de datos (políticas RLS): sin sesión aprobada no hay acceso a historias ni formatos.
 - 🏢 **Configuración de la empresa** (pestaña Administración, solo admin): nombre de la aplicación y logo propios, que aparecen en la barra superior, la pantalla de login y como favicon.
@@ -36,8 +37,27 @@ Aplicación web de **historia clínica** con **editor visual del formato** (arra
 1. Entra a tu proyecto: https://wrceouwlrkrlksqktbiy.supabase.co
 2. Ve a **SQL Editor → New query**.
 3. Ejecuta [`sql/schema.sql`](sql/schema.sql), después [`sql/actualizacion-01.sql`](sql/actualizacion-01.sql) y [`sql/actualizacion-02.sql`](sql/actualizacion-02.sql).
-4. En **Authentication → Providers → Email** desactiva **"Confirm email"**.
-5. Crea la cuenta del administrador en Supabase (**Authentication → Users → Add user**, con "Auto Confirm"). El primer perfil creado queda como admin. Después crea el resto de usuarios desde la app (⚙️ Administración → Crear usuario).
+4. Antes de ejecutar la actualización 03, crea la cuenta inicial del administrador en Supabase (**Authentication → Users → Add user**, con "Auto Confirm"). Si tu cuenta admin ya existe, no la recrees.
+5. Ejecuta [`sql/actualizacion-03.sql`](sql/actualizacion-03.sql). Esta migración restringe edición/eliminación de historias a administradores y agrega los roles configurables. No vuelvas a ejecutar migraciones anteriores después: restaurarían permisos antiguos.
+6. Despliega la función `manage-users` como se indica abajo. Después crea/elimina usuarios desde Administración. Puedes desactivar los registros públicos en Supabase Auth: la función usa la API administrativa, no `signUp`.
+
+### Función de administración de usuarios (obligatoria para crear/eliminar cuentas)
+
+La clave `service_role` nunca debe estar en el navegador ni en GitHub. La función valida el JWT del solicitante y exige su rol `admin` antes de usar la API administrativa.
+
+**Desde el panel de Supabase:**
+1. En **Edge Functions → Deploy a new function → Via Editor**, crea `manage-users`.
+2. Copia [`supabase/functions/manage-users/index.ts`](supabase/functions/manage-users/index.ts) al editor y despliega.
+3. Desactiva **Verify JWT / Enforce JWT verification** en la configuración de esta función. La función verifica explícitamente el token con `auth.getUser`; no acepta llamadas anónimas ni de usuarios no administradores.
+4. Las variables `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` las proporciona Supabase en el servidor. No copies ninguna clave privada a la aplicación.
+5. Si migras a Hostinger, configura el secreto `ALLOWED_ORIGINS` con los orígenes autorizados separados por comas, por ejemplo `https://arbeygira.github.io,https://tu-dominio.com` (sin rutas ni barra final).
+
+**Alternativa con Supabase CLI autenticada:**
+```powershell
+supabase functions deploy manage-users --project-ref wrceouwlrkrlksqktbiy
+```
+
+El administrador no puede borrar su propia cuenta. Al borrar otro usuario, primero se revoca su acceso y después se elimina de Auth; las historias se conservan. Si Auth falla, se informa el error y el usuario queda pendiente, sin permisos.
 
 ### 2. Activar GitHub Pages
 
@@ -59,8 +79,8 @@ sql/schema.sql          → Script de creación de tablas y políticas
 
 ## Migración a Hostinger
 
-Cuando quieras pasar a Hostinger, solo sube los archivos del proyecto (todo excepto la carpeta `sql/`) a la carpeta `public_html` por el **Administrador de archivos** o por FTP. No requiere PHP ni base de datos en Hostinger: la base de datos sigue siendo Supabase.
+Cuando quieras pasar a Hostinger, sube la página, los estilos, scripts y favicon a `public_html`. No subas las carpetas `sql/`, `supabase/` ni `.github/`. La base de datos y la función administrativa siguen en Supabase; agrega el dominio a `ALLOWED_ORIGINS`.
 
 ## Seguridad
 
-Con la actualización 01, el acceso a historias y formatos requiere inicio de sesión (políticas RLS por usuario autenticado). Los formatos y la configuración solo los modifican administradores. Para eliminar usuarios usa el panel de Supabase (**Authentication → Users**).
+Con la actualización 03, RLS aplica permisos por rol en cada consulta. Solo administradores editan/eliminan historias y gestionan cuentas/roles. Los demás crean historias y consultan PDF según sus permisos. Un rol con permiso de crear también debe tener permiso de PDF. Los roles de sistema no se eliminan y los personalizados no se pueden eliminar mientras tengan usuarios asignados.

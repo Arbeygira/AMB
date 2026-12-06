@@ -7,7 +7,7 @@
   <link rel="icon" id="favicon" href="favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=7" />
+  <link rel="stylesheet" href="css/styles.css?v=8" />
 </head>
 <body>
   <header class="topbar">
@@ -18,7 +18,7 @@
     </div>
     <nav class="tabs">
       <button class="tab active" data-view="lista">📋 Historias</button>
-      <button class="tab" data-view="formulario">📝 Nueva Historia</button>
+      <button class="tab hidden" data-view="formulario" id="tabNueva">📝 Nueva Historia</button>
       <button class="tab hidden" data-view="editor" id="tabEditor">🎨 Editor de Formato</button>
       <button class="tab hidden" data-view="admin" id="tabAdmin">⚙️ Administración</button>
     </nav>
@@ -70,7 +70,7 @@
         <label class="sel-inline">Formato
           <select id="selFormatoForm"></select>
         </label>
-        <button class="btn" id="btnImprimir">🖨️ Imprimir</button>
+        <button class="btn" id="btnImprimir">Ver PDF</button>
         <button class="btn primary" id="btnGuardarHistoria">💾 Guardar</button>
       </div>
     </div>
@@ -157,7 +157,7 @@
 
   <!-- ============ VISTA: ADMINISTRACIÓN (solo admin) ============ -->
   <main id="view-admin" class="view">
-    <div class="panel">
+    <div class="panel" id="panelEmpresa">
       <div class="panel-head"><h2>🏢 Configuración de la empresa</h2></div>
       <div class="admin-body">
         <label>Nombre de la aplicación / empresa
@@ -173,7 +173,7 @@
         <button class="btn primary" id="btnGuardarConfig">💾 Guardar configuración</button>
       </div>
     </div>
-    <div class="panel panel-sep">
+    <div class="panel panel-sep" id="panelUsuarios">
       <div class="panel-head"><h2>👥 Usuarios y roles</h2></div>
       <div class="admin-body crear-usuario">
         <strong>➕ Crear usuario</strong>
@@ -185,7 +185,7 @@
             <input id="nuEmail" type="email" placeholder="correo@ejemplo.com" />
           </label>
           <label>Contraseña inicial
-            <input id="nuPass" type="text" placeholder="Mínimo 6 caracteres" />
+            <input id="nuPass" type="password" autocomplete="new-password" placeholder="Mínimo 6 caracteres" />
           </label>
           <label>Rol
             <select id="nuRol">
@@ -200,12 +200,30 @@
       <div class="table-wrap">
         <table id="tablaUsuarios">
           <thead>
-            <tr><th>Nombre</th><th>Correo</th><th>Rol</th><th>Creado</th></tr>
+            <tr><th>Nombre</th><th>Correo</th><th>Rol</th><th>Creado</th><th>Acciones</th></tr>
           </thead>
           <tbody></tbody>
         </table>
       </div>
-      <p class="muted admin-nota"><strong>admin</strong>: gestiona formatos, empresa y usuarios. <strong>profesional</strong>: crea y edita historias. <strong>pendiente</strong>: sin acceso (cuentas sin aprobar). Para eliminar un usuario hazlo desde Supabase → Authentication → Users.</p>
+      <p class="muted admin-nota">Solo el administrador puede editar o eliminar historias y administrar usuarios y roles. Los demás pueden crear historias y consultar PDF según los permisos de su rol.</p>
+    </div>
+    <div class="panel panel-sep" id="panelRoles">
+      <div class="panel-head"><h2>Roles y permisos</h2></div>
+      <form class="admin-body" id="formRol">
+        <label>Nombre del rol <input id="rolNombre" type="text" required maxlength="80" /></label>
+        <label><input type="checkbox" id="rolCrear" /> Crear historias nuevas</label>
+        <label><input type="checkbox" id="rolPdf" /> Visualizar PDF</label>
+        <label><input type="checkbox" id="rolFormatos" /> Administrar formatos</label>
+        <label><input type="checkbox" id="rolEmpresa" /> Configurar empresa</label>
+        <p class="muted">Editar/eliminar historias y gestionar usuarios/roles son facultades exclusivas del administrador.</p>
+        <div class="toolbar-actions">
+          <button class="btn primary" type="submit">Guardar rol</button>
+          <button class="btn" type="button" id="btnCancelarRol">Nuevo rol</button>
+        </div>
+      </form>
+      <div class="table-wrap"><table id="tablaRoles">
+        <thead><tr><th>Rol</th><th>Permisos</th><th>Acciones</th></tr></thead><tbody></tbody>
+      </table></div>
     </div>
   </main>
 
@@ -228,11 +246,21 @@
   </div>
 
   <div id="toast" class="toast hidden"></div>
+  <dialog id="visorPdf">
+    <div class="toolbar-actions">
+      <a class="btn" id="descargarPdf" download="historia-clinica.pdf">Descargar PDF</a>
+      <button class="btn" id="cerrarPdf" type="button">Cerrar</button>
+    </div>
+    <iframe id="pdfFrame" title="Historia clínica en PDF"></iframe>
+  </dialog>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="js/config.js?v=7"></script>
-  <script src="js/layout-default.js?v=7"></script>
-  <script src="js/editor.js?v=7"></script>
-  <script src="js/app.js?v=7"></script>
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
+  <script src="js/config.js?v=8"></script>
+  <script src="js/layout-default.js?v=8"></script>
+  <script src="js/editor.js?v=8"></script>
+  <script src="js/pdf.js?v=8"></script>
+  <script src="js/app.js?v=8"></script>
 </body>
 </html>
