@@ -7,7 +7,7 @@
   <link rel="icon" id="favicon" href="favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=12" />
+  <link rel="stylesheet" href="css/styles.css?v=13" />
 </head>
 <body>
   <header class="topbar">
@@ -25,10 +25,15 @@
       <button class="tab hidden" data-view="admin" id="tabAdmin">⚙️ Administración</button>
     </nav>
     <div class="user-chip hidden" id="userChip">
-      <button class="user-profile" id="btnPerfil" type="button" aria-label="Abrir mi perfil">
+      <button class="user-profile" id="btnPerfil" type="button" aria-label="Opciones de perfil" aria-controls="menuPerfil" aria-expanded="false">
         <span class="user-inicial" id="userInicial" aria-hidden="true"></span>
         <span class="user-nombre" id="userNombre"></span>
       </button>
+      <div id="menuPerfil" class="user-menu hidden" role="group" aria-label="Opciones de perfil">
+        <p>Rol: <strong id="userRol"></strong></p>
+        <button id="btnEditarPerfil" type="button">Editar perfil</button>
+        <button id="btnSalir" type="button">Cerrar sesión</button>
+      </div>
     </div>
   </header>
 
@@ -343,7 +348,6 @@
       </label>
       <button class="btn primary" id="guardarClavePerfil" type="submit">Cambiar contraseña</button>
     </form>
-    <button class="btn danger" id="btnSalir" type="button">Cerrar sesión</button>
   </dialog>
   <dialog id="visorPdf">
     <div class="toolbar-actions">
@@ -357,13 +361,13 @@
   <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
-  <script src="js/config.js?v=12"></script>
-  <script src="js/layout-default.js?v=12"></script>
-  <script src="js/editor.js?v=12"></script>
-  <script src="js/empresa.js?v=12"></script>
-  <script src="js/pdf.js?v=12"></script>
-  <script src="js/portada.js?v=12"></script>
-  <script src="js/informes.js?v=12"></script>
-  <script src="js/app.js?v=12"></script>
+  <script src="js/config.js?v=13"></script>
+  <script src="js/layout-default.js?v=13"></script>
+  <script src="js/editor.js?v=13"></script>
+  <script src="js/empresa.js?v=13"></script>
+  <script src="js/pdf.js?v=13"></script>
+  <script src="js/portada.js?v=13"></script>
+  <script src="js/informes.js?v=13"></script>
+  <script src="js/app.js?v=13"></script>
 </body>
 </html>

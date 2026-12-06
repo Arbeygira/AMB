@@ -6,9 +6,18 @@ const vm = require("node:vm");
 
 function entorno() {
   const elementos = {};
-  const elemento = id => elementos[id] ||= {
-    value: "", textContent: "", className: "", disabled: false, open: false,
-    classList: { add() {}, remove() {} }
+  const elemento = id => {
+    if (!elementos[id]) {
+      const clases = new Set(id === "menuPerfil" ? ["hidden"] : []);
+      const atributos = {};
+      elementos[id] = {
+        value: "", textContent: "", className: "", disabled: false, open: false,
+        classList: { add: c => clases.add(c), remove: c => clases.delete(c), contains: c => clases.has(c) },
+        setAttribute: (nombre, valor) => { atributos[nombre] = valor; },
+        getAttribute: nombre => atributos[nombre]
+      };
+    }
+    return elementos[id];
   };
   elemento("dialogPerfil").open = true;
   elemento("formClavePerfil").reset = () => {
@@ -47,8 +56,8 @@ function entorno() {
   const archivo = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
   const fuente = archivo.replace(
     "return { nuevaHistoria, abrirHistoria, eliminarHistoria, cambiarRol, eliminarUsuario, editarRol, eliminarRol };",
-    `return { guardarNombrePropio, guardarClavePropia,
-      sesion(u, p) { usuario = u; perfil = p; },
+    `return { guardarNombrePropio, guardarClavePropia, alternarMenuPerfil,
+      sesion(u, p, r = []) { usuario = u; perfil = p; roles = r; },
       cerrar() { versionPerfil++; document.querySelector("#dialogPerfil").open = false; },
       perfil() { return perfil; } };`
   );
@@ -59,6 +68,21 @@ function entorno() {
   const evento = { preventDefault() {} };
   return { app, estado, elemento, evento };
 }
+
+test("muestra el rol en el menú sin abrir la edición y permite cerrarlo", () => {
+  const { app, elemento } = entorno();
+  app.sesion({ id: "usuario-1", email: "usuario@example.test" },
+    { nombre: "Ana", rol: "auxiliar" }, [{ id: "auxiliar", nombre: "Auxiliar asistencial" }]);
+  elemento("dialogPerfil").open = false;
+  app.alternarMenuPerfil();
+  assert.equal(elemento("userRol").textContent, "Auxiliar asistencial");
+  assert.equal(elemento("menuPerfil").classList.contains("hidden"), false);
+  assert.equal(elemento("btnPerfil").getAttribute("aria-expanded"), "true");
+  assert.equal(elemento("dialogPerfil").open, false);
+  app.alternarMenuPerfil();
+  assert.equal(elemento("menuPerfil").classList.contains("hidden"), true);
+  assert.equal(elemento("btnPerfil").getAttribute("aria-expanded"), "false");
+});
 
 test("actualiza solo el nombre propio y muestra los errores de la RPC", async () => {
   const { app, estado, elemento, evento } = entorno();

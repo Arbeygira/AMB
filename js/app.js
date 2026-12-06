@@ -106,11 +106,13 @@ const App = (() => {
     usuario = sesion && sesion.user ? sesion.user : null;
     if (!usuario) {
       cerrarMenu();
+      cerrarMenuPerfil();
       versionPerfil++;
       $("#formClavePerfil").reset();
       if ($("#dialogPerfil").open) $("#dialogPerfil").close();
       $("#userNombre").textContent = "";
       $("#userInicial").textContent = "";
+      $("#userRol").textContent = "";
       $("#perfilNombre").value = "";
       $("#perfilCorreo").textContent = "";
       detallesEmpresa = null;
@@ -243,6 +245,23 @@ const App = (() => {
     $("#userInicial").textContent = (Array.from(nombre)[0] || "?").toLocaleUpperCase();
   }
 
+  function cerrarMenuPerfil() {
+    $("#menuPerfil").classList.add("hidden");
+    $("#btnPerfil").setAttribute("aria-expanded", "false");
+  }
+
+  function alternarMenuPerfil() {
+    if (!usuario || !perfil) return;
+    if (!$("#menuPerfil").classList.contains("hidden")) {
+      cerrarMenuPerfil();
+      return;
+    }
+    cerrarMenu();
+    $("#userRol").textContent = roles.find(r => r.id === perfil.rol)?.nombre || perfil.rol;
+    $("#menuPerfil").classList.remove("hidden");
+    $("#btnPerfil").setAttribute("aria-expanded", "true");
+  }
+
   function mensajePerfil(mensaje, error = false) {
     const el = $("#perfilMensaje");
     el.textContent = mensaje;
@@ -252,6 +271,7 @@ const App = (() => {
   function abrirPerfil() {
     if (!usuario || !perfil || $("#dialogPerfil").open) return;
     cerrarMenu();
+    cerrarMenuPerfil();
     versionPerfil++;
     $("#perfilNombre").value = perfil.nombre || "";
     $("#perfilCorreo").textContent = usuario.email || "";
@@ -1306,15 +1326,28 @@ const App = (() => {
   // ---------- Inicio ----------
   async function init() {
     $("#btnMenu").addEventListener("click", () => {
+      cerrarMenuPerfil();
       const abierto = $("#menuPrincipal").classList.toggle("menu-abierto");
       $("#btnMenu").setAttribute("aria-expanded", String(abierto));
       $("#btnMenu").setAttribute("aria-label", abierto ? "Cerrar menú de navegación" : "Abrir menú de navegación");
     });
     document.addEventListener("keydown", e => {
+      if (e.key === "Escape" && !$("#menuPerfil").classList.contains("hidden")) {
+        cerrarMenuPerfil();
+        $("#btnPerfil").focus();
+        e.preventDefault();
+        return;
+      }
       if (e.key === "Escape" && $("#menuPrincipal").classList.contains("menu-abierto") && !$("#dialogPerfil").open) {
         cerrarMenu();
         $("#btnMenu").focus();
       }
+    });
+    document.addEventListener("click", e => {
+      if (!$("#userChip").contains(e.target)) cerrarMenuPerfil();
+    });
+    $("#userChip").addEventListener("focusout", e => {
+      if (e.relatedTarget && !$("#userChip").contains(e.relatedTarget)) cerrarMenuPerfil();
     });
     document.querySelectorAll(".tab").forEach(t =>
       t.addEventListener("click", () => {
@@ -1362,11 +1395,13 @@ const App = (() => {
     $("#btnLogin").addEventListener("click", enviarLogin);
     $("#loginPass").addEventListener("keydown", e => { if (e.key === "Enter") enviarLogin(); });
     $("#btnSalir").addEventListener("click", salir);
-    $("#btnPerfil").addEventListener("click", abrirPerfil);
+    $("#btnPerfil").addEventListener("click", alternarMenuPerfil);
+    $("#btnEditarPerfil").addEventListener("click", abrirPerfil);
     $("#cerrarPerfil").addEventListener("click", () => $("#dialogPerfil").close());
     $("#dialogPerfil").addEventListener("close", () => {
       versionPerfil++;
       $("#formClavePerfil").reset();
+      if (usuario && perfil) $("#btnPerfil").focus();
     });
     $("#formNombrePerfil").addEventListener("submit", guardarNombrePropio);
     $("#formClavePerfil").addEventListener("submit", guardarClavePropia);
