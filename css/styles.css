@@ -28,6 +28,12 @@ body {
 #visorPdf { width: 95vw; max-width: 1100px; height: 90vh; border: 0; border-radius: 10px; }
 #visorPdf::backdrop { background: rgba(0,0,0,.6); }
 #pdfFrame { width: 100%; height: calc(100% - 55px); border: 0; margin-top: 10px; }
+.pdf-movil { display: flex; flex-direction: column; height: calc(100% - 48px); min-height: 0; }
+.pdf-navegacion { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+.pdf-navegacion span { font-size: 13px; }
+.pdf-movil #pdfEstado { margin: 4px 0; }
+.pdf-lienzo { flex: 1; min-height: 0; overflow-x: auto; overflow-y: scroll; background: #e7ebf0; }
+.pdf-lienzo canvas { display: block; margin: 0 auto; background: #fff; }
 .pdf-value { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; padding: 6px 8px; }
 .solo-lectura .firma-canvas { pointer-events: none; }
 .solo-lectura .firma-limpiar, .solo-lectura .fotos-acciones, .solo-lectura .foto-borrar { display: none; }

@@ -7,7 +7,7 @@ Aplicación web de **historia clínica** con **editor visual del formato** (arra
 ## Funcionalidades
 
 - 📋 **Listado de historias**: busca por nombre o documento completo o parcial. El administrador ve todas las historias al entrar; para otros usuarios el listado permanece vacío hasta que escriban una búsqueda. El administrador puede seleccionar uno o varios usuarios con permiso de consulta para autorizarles la edición de una historia específica entre 1 y 720 horas, o seleccionar autorizaciones para revocarlas. La base de datos comprueba el vencimiento al guardar; si vence mientras se edita, solicita una nueva autorización antes de guardar. Solo el administrador puede eliminar historias.
-- 📝 **Formulario de historia clínica**: datos del paciente, consulta, antecedentes, signos vitales, examen físico, diagnóstico y plan. PDF tamaño carta con fotos y firmas (`Ver PDF`). Selector de formato para elegir el diseño con el que se diligencia cada historia.
+- 📝 **Formulario de historia clínica**: datos del paciente, consulta, antecedentes, signos vitales, examen físico, diagnóstico y plan. PDF tamaño carta con fotos y firmas (`Ver PDF`). En celulares y tabletas el visor permite cambiar de página, ampliar o reducir y descargar el PDF. Selector de formato para elegir el diseño con el que se diligencia cada historia.
 - 🎨 **Editor de formato**: 
   - Arrastra cualquier campo con el mouse para cambiar su posición.
   - Redimensiona con el borde derecho (ancho) e inferior (alto).

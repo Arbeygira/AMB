@@ -7,7 +7,7 @@
   <link rel="icon" id="favicon" href="favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=18" />
+  <link rel="stylesheet" href="css/styles.css?v=19" />
 </head>
 <body>
   <header class="topbar">
@@ -393,6 +393,17 @@
       <button class="btn" id="cerrarPdf" type="button">Cerrar</button>
     </div>
     <iframe id="pdfFrame" title="Historia clínica en PDF"></iframe>
+    <div id="pdfMovil" class="pdf-movil hidden">
+      <div class="pdf-navegacion">
+        <button class="btn small" id="pdfAnterior" type="button">Anterior</button>
+        <span id="pdfPagina" aria-live="polite"></span>
+        <button class="btn small" id="pdfSiguiente" type="button">Siguiente</button>
+        <button class="btn small" id="pdfReducir" type="button" aria-label="Reducir zoom">−</button>
+        <button class="btn small" id="pdfAmpliar" type="button" aria-label="Ampliar zoom">＋</button>
+      </div>
+      <p id="pdfEstado" class="muted" role="status"></p>
+      <div id="pdfLienzo" class="pdf-lienzo" aria-label="Página del PDF"></div>
+    </div>
   </dialog>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -403,7 +414,7 @@
   <script src="js/layout-default.js?v=13"></script>
   <script src="js/editor.js?v=18"></script>
   <script src="js/empresa.js?v=13"></script>
-  <script src="js/pdf.js?v=16"></script>
+  <script src="js/pdf.js?v=17"></script>
   <script src="js/portada.js?v=18"></script>
   <script src="js/personal.js?v=18"></script>
   <script src="js/informes.js?v=17"></script>
