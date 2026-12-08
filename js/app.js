@@ -1380,6 +1380,7 @@ const App = (() => {
       $("#informeHasta").value = data.hasta;
       $("#incluirAtenciones").checked = incluir_atenciones !== false;
       $("#selInforme").value = data.formato_id;
+      Informes.descartarResultado();
       await Informes.buscar(config.nombre, detallesEmpresa);
     } catch (error) { toast(error.message, "error"); }
     finally {
@@ -1543,8 +1544,10 @@ const App = (() => {
     if (!exigir(puede("informes_ver"))) return;
     if (Portada.ocupada() || Personal.ocupada() || abriendoInforme) { toast("Espera a que terminen de cargarse los archivos.", "error"); return; }
     if (!$("#resultadoInformes").children.length) { toast("Genera primero un informe.", "error"); return; }
-    if (!Informes.contexto() || Informes.contexto().incluirAtenciones !== $("#incluirAtenciones").checked) {
-      toast("Genera el informe con la opción de atenciones actual antes de exportar.", "error"); return;
+    const contexto = Informes.contexto();
+    if (!contexto || contexto.desde !== $("#informeDesde").value || contexto.hasta !== $("#informeHasta").value ||
+        contexto.incluirAtenciones !== $("#incluirAtenciones").checked) {
+      toast("Actualiza el informe con el rango y la opción de atenciones actuales antes de exportar.", "error"); return;
     }
     if ($("#resultadoInformes").querySelector("[data-empresa-no-disponible]")) {
       toast("No se cargaron los datos de empresa. Recarga antes de generar el PDF.", "error"); return;

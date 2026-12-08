@@ -41,22 +41,23 @@ const Informes = (() => {
       [{ id: "informe_principal", nombre: "Informe de atención", campos: predeterminado() }]);
     cargado = true;
   }
-  function limpiar() {
+  function descartarResultado() {
     consulta++;
-    cargado = false;
-    formatos = [];
     registros = [];
     contexto = null;
     $("resultadoInformes").replaceChildren();
+    $("btnPdfInforme").disabled = true;
+    if (typeof Personal !== "undefined") $("gestionPersonal").classList.add("hidden");
+  }
+  function limpiar() {
+    cargado = false;
+    formatos = [];
+    descartarResultado();
     $("selInforme").replaceChildren();
     $("estadoInformes").textContent = "";
-    $("btnPdfInforme").disabled = true;
     $("incluirAtenciones").checked = true;
     if (typeof Portada !== "undefined") Portada.limpiar();
-    if (typeof Personal !== "undefined") {
-      Personal.limpiar();
-      $("gestionPersonal").classList.add("hidden");
-    }
+    if (typeof Personal !== "undefined") Personal.limpiar();
   }
   function fecha(valor) {
     return /^\d{4}-\d{2}-\d{2}$/.test(valor || "") ? valor.split("-").reverse().join("/") : valor || "";
@@ -173,26 +174,26 @@ const Informes = (() => {
     const incluirAtenciones = $("incluirAtenciones").checked;
     if (!desde || !hasta || desde > hasta) throw new Error("Selecciona un rango de fechas válido (desde no puede ser posterior a hasta).");
     const actual = ++consulta;
-    registros = [];
-    contexto = null;
-    $("resultadoInformes").replaceChildren();
-    $("btnPdfInforme").disabled = true;
-    if (typeof Personal !== "undefined") $("gestionPersonal").classList.add("hidden");
     $("estadoInformes").textContent = incluirAtenciones ? "Consultando atenciones…" : "Generando informe…";
     const lista = [];
-    // PostgREST limita las respuestas: paginamos para no truncar el informe.
-    for (let inicio = 0; incluirAtenciones; inicio += 100) {
-      const { data, error } = await sb.from("historias_clinicas")
-        .select("id, paciente_nombre, paciente_documento, datos")
-        .gte("datos->>fecha_consulta", desde).lte("datos->>fecha_consulta", hasta)
-        .order("datos->>fecha_consulta").order("id").range(inicio, inicio + 99);
-      if (actual !== consulta) return;
-      if (error) {
-        $("estadoInformes").textContent = "No se pudo generar el informe.";
-        throw new Error("Error consultando atenciones: " + error.message);
+    try {
+      // PostgREST limita las respuestas: paginamos para no truncar el informe.
+      for (let inicio = 0; incluirAtenciones; inicio += 100) {
+        const { data, error } = await sb.from("historias_clinicas")
+          .select("id, paciente_nombre, paciente_documento, datos")
+          .gte("datos->>fecha_consulta", desde).lte("datos->>fecha_consulta", hasta)
+          .order("datos->>fecha_consulta").order("id").range(inicio, inicio + 99);
+        if (actual !== consulta) return;
+        if (error) throw new Error("Error consultando atenciones: " + error.message);
+        lista.push(...data);
+        if (data.length < 100) break;
       }
-      lista.push(...data);
-      if (data.length < 100) break;
+    } catch (error) {
+      if (actual !== consulta) return;
+      $("estadoInformes").textContent = contexto
+        ? "No se pudo actualizar el informe. Se conserva el resultado anterior."
+        : "No se pudo generar el informe.";
+      throw error;
     }
     registros = lista;
     contexto = { desde, hasta, empresa, detalles, incluirAtenciones };
@@ -212,5 +213,5 @@ const Informes = (() => {
     $("selInforme").addEventListener("change", render);
   }
   return { init, limpiar, cargarFormatos, formatos: () => formatos, setFormatos, seleccionado, predeterminado,
-    contexto: () => contexto, origenes: ORIGENES, buscar, render, actualizarEmpresa };
+    contexto: () => contexto, origenes: ORIGENES, buscar, render, actualizarEmpresa, descartarResultado };
 })();

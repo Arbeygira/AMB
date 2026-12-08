@@ -49,7 +49,7 @@ function entorno(historias) {
   });
   for (const archivo of ["editor.js", "empresa.js", "informes.js"])
     vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "js", archivo), "utf8"), context);
-  return { informes: vm.runInContext("Informes", context), elementos, db };
+  return { informes: vm.runInContext("Informes", context), elementos, db, context };
 }
 
 const historia = (id, fecha) => ({
@@ -175,6 +175,58 @@ test("ignora consultas de atenciones anteriores cuando se desactivan", async () 
   await anterior;
   assert.equal(elementos.resultadoInformes.children.length, 0);
   assert.equal(informes.contexto().incluirAtenciones, false);
+});
+
+test("al actualizar el rango conserva portada y personal y sustituye las atenciones", async () => {
+  const { informes, elementos, context } = entorno([
+    historia(1, "2026-04-15"), historia(2, "2026-05-15")
+  ]);
+  for (const archivo of ["portada.js", "personal.js"])
+    vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "js", archivo), "utf8"), context);
+  const portada = vm.runInContext("Portada", context);
+  const personal = vm.runInContext("Personal", context);
+  await portada.cargar({ evento: "Evento", presentacion: "Texto organizado", campos: { nota: "Dato manual" } });
+  personal.cargar([{ id: "persona-1", seccion: "equipo", campos: { nombre: "Ana", firma: "data:image/png;base64,cHJ1ZWJh" } }], ["equipo"]);
+  portada.render = () => {};
+  personal.controles = () => {};
+  personal.render = () => {};
+  elementos.gestionPersonal = { classList: { add() {} } };
+  await informes.cargarFormatos();
+  await informes.buscar("Empresa");
+  assert.match(elementos.resultadoInformes.children[0].id, /atencion_1_/);
+  elementos.informeDesde.value = "2026-05-01";
+  elementos.informeHasta.value = "2026-05-31";
+  await informes.buscar("Empresa");
+  assert.equal(elementos.resultadoInformes.children.length, 1);
+  assert.match(elementos.resultadoInformes.children[0].id, /atencion_2_/);
+  assert.equal(informes.contexto().desde, "2026-05-01");
+  assert.equal(portada.obtener().presentacion, "Texto organizado");
+  assert.equal(portada.obtener().campos.nota, "Dato manual");
+  assert.equal(personal.obtener()[0].campos.nombre, "Ana");
+  assert.equal(personal.obtener()[0].campos.firma, "data:image/png;base64,cHJ1ZWJh");
+});
+
+test("conserva el resultado anterior durante la consulta y si falla la actualización", async () => {
+  const { informes, elementos, db } = entorno([historia(1, "2026-04-15")]);
+  await informes.cargarFormatos();
+  await informes.buscar("Empresa");
+  const anterior = elementos.resultadoInformes.children[0];
+  elementos.informeDesde.value = "2026-05-01";
+  elementos.informeHasta.value = "2026-05-31";
+  let resolver;
+  db.pendiente = new Promise(resolve => { resolver = resolve; });
+  const actualizacion = informes.buscar("Empresa");
+  await Promise.resolve();
+  assert.equal(elementos.resultadoInformes.children[0], anterior);
+  resolver({ data: null, error: { message: "Sin conexión" } });
+  await assert.rejects(actualizacion, /Sin conexión/);
+  assert.equal(elementos.resultadoInformes.children[0], anterior);
+  assert.equal(informes.contexto().desde, "2026-04-01");
+  assert.match(elementos.estadoInformes.textContent, /resultado anterior/);
+  db.pendiente = null;
+  await informes.buscar("Empresa");
+  assert.equal(elementos.resultadoInformes.children.length, 0);
+  assert.equal(informes.contexto().desde, "2026-05-01");
 });
 test("recupera las secciones adicionales de un diseño guardado", async () => {
   const { informes, db } = entorno([]);

@@ -203,10 +203,11 @@ test("guarda y abre el personal junto con el informe sin modificar historias", a
   elemento("#informeHasta").value = "2026-04-30";
   elemento("#incluirAtenciones").checked = false;
   let guardado;
+  let contextoInforme = { desde: "2026-04-01", hasta: "2026-04-30", incluirAtenciones: false };
   const informes = {
-    contexto: () => ({ desde: "2026-04-01", hasta: "2026-04-30", incluirAtenciones: false }),
+    contexto: () => contextoInforme,
     seleccionado: () => diseño, formatos: () => [diseño],
-    cargarFormatos: async () => {}, buscar: async () => {},
+    cargarFormatos: async () => {}, buscar: async () => {}, descartarResultado() {},
     predeterminado: () => []
   };
   const portadaContext = vm.createContext({});
@@ -267,10 +268,23 @@ test("guarda y abre el personal junto con el informe sin modificar historias", a
   assert.equal(guardado.datos.evento, "Evento");
   assert.equal(guardado.datos.incluir_atenciones, false);
   assert.ok(guardado.datos.personal_plantillas.includes("equipo"));
+  elemento("#informeDesde").value = "2026-05-01";
+  elemento("#informeHasta").value = "2026-05-31";
+  await app.guardarInformeCompleto();
+  assert.match(elemento("#toast").textContent, /rango/);
+  assert.equal(guardado.desde, "2026-04-01");
+  contextoInforme = { desde: "2026-05-01", hasta: "2026-05-31", incluirAtenciones: false };
+  await app.guardarInformeCompleto();
+  assert.equal(guardado.desde, "2026-05-01");
+  assert.equal(guardado.hasta, "2026-05-31");
+  assert.equal(guardado.datos.personal[0].campos.nombre, "Ana");
+  assert.equal(guardado.datos.evento, "Evento");
   personal.limpiar();
   elemento("#incluirAtenciones").checked = true;
   elemento("#selInformeGuardado").value = "guardado";
   await app.abrirInformeGuardado();
+  assert.equal(elemento("#informeDesde").value, "2026-05-01");
+  assert.equal(elemento("#informeHasta").value, "2026-05-31");
   assert.equal(elemento("#incluirAtenciones").checked, false);
   assert.equal(personal.obtener()[0].campos.nombre, "Ana");
   assert.equal(personal.obtener()[0].campos.fotos[0], png);
@@ -281,6 +295,33 @@ test("guarda y abre el personal junto con el informe sin modificar historias", a
   elemento("#incluirAtenciones").checked = false;
   await app.abrirInformeGuardado();
   assert.equal(elemento("#incluirAtenciones").checked, true);
+});
+
+test("no exporta el informe si el rango visible todavía no se ha actualizado", async () => {
+  const elementos = {};
+  const elemento = selector => elementos[selector] ||= {
+    value: "", checked: true, textContent: "", children: [{}], classList: { add() {} }
+  };
+  elemento("#informeDesde").value = "2026-05-01";
+  elemento("#informeHasta").value = "2026-05-31";
+  const context = vm.createContext({
+    document: { querySelector: elemento, addEventListener() {} },
+    Editor: { esc: String },
+    Informes: { contexto: () => ({ desde: "2026-04-01", hasta: "2026-04-30", incluirAtenciones: true }) },
+    Portada: { ocupada: () => false }, Personal: { ocupada: () => false },
+    setTimeout() {}, clearTimeout() {}
+  });
+  const archivo = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  const fuente = archivo.replace(
+    "return { nuevaHistoria, abrirHistoria, eliminarHistoria, permisoHistoria, cambiarRol, eliminarUsuario, editarRol, eliminarRol };",
+    `return { pdfInforme, sesion() { usuario = { id: "usuario" }; perfil = { rol: "admin" }; } };`
+  );
+  assert.notEqual(fuente, archivo);
+  vm.runInContext(fuente, context);
+  const app = vm.runInContext("App", context);
+  app.sesion();
+  await app.pdfInforme();
+  assert.match(elemento("#toast").textContent, /rango/);
 });
 
 test("al cambiar la opción regenera y revierte la selección si falla", async () => {
