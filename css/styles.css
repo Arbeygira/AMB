@@ -45,6 +45,11 @@ body {
 .portada-anexos { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; overflow: auto; }
 .portada-anexo { width: 100%; flex: 0 0 auto; object-fit: contain; }
 .muted { color: var(--gris); font-size: 13px; line-height: 1.5; }
+.permisos-dialog { width: min(94vw, 560px); max-height: 90vh; border: 0; border-radius: 10px; padding: 20px; }
+.permisos-dialog::backdrop { background: rgba(0,0,0,.6); }
+.permisos-usuarios { max-height: 260px; overflow-y: auto; margin: 10px 0; }
+.permisos-opcion { display: flex; align-items: flex-start; gap: 8px; padding: 6px 0; }
+.permisos-dialog input[type="number"] { display: block; padding: 6px; margin: 6px 0; }
 .t-right { text-align: right; }
 
 /* ---------- Barra superior ---------- */

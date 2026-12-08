@@ -6,7 +6,7 @@ Aplicación web de **historia clínica** con **editor visual del formato** (arra
 
 ## Funcionalidades
 
-- 📋 **Listado de historias**: busca por nombre o documento completo o parcial. El administrador ve todas las historias al entrar; para otros usuarios el listado permanece vacío hasta que escriban una búsqueda. El administrador puede autorizar por correo a un usuario con permiso de consulta para editar una historia específica entre 1 y 720 horas, o revocar la autorización. La base de datos comprueba el vencimiento al guardar; si vence mientras se edita, solicita una nueva autorización antes de guardar. Solo el administrador puede eliminar historias.
+- 📋 **Listado de historias**: busca por nombre o documento completo o parcial. El administrador ve todas las historias al entrar; para otros usuarios el listado permanece vacío hasta que escriban una búsqueda. El administrador puede seleccionar uno o varios usuarios con permiso de consulta para autorizarles la edición de una historia específica entre 1 y 720 horas, o seleccionar autorizaciones para revocarlas. La base de datos comprueba el vencimiento al guardar; si vence mientras se edita, solicita una nueva autorización antes de guardar. Solo el administrador puede eliminar historias.
 - 📝 **Formulario de historia clínica**: datos del paciente, consulta, antecedentes, signos vitales, examen físico, diagnóstico y plan. PDF tamaño carta con fotos y firmas (`Ver PDF`). Selector de formato para elegir el diseño con el que se diligencia cada historia.
 - 🎨 **Editor de formato**: 
   - Arrastra cualquier campo con el mouse para cambiar su posición.
@@ -35,10 +35,10 @@ Aplicación web de **historia clínica** con **editor visual del formato** (arra
   - El administrador y los usuarios con rol **Dueño** guardan, abren y eliminan informes compartidos; las historias no se modifican. Al abrir un informe se vuelven a consultar las atenciones actuales de su rango, por lo que su contenido puede cambiar si las historias cambian. El rol Dueño no administra usuarios ni edita diseños o historias.
   - Si cambia el diseño y algún dato ya diligenciado deja de tener un campo, se muestra en una sección de recuperación y se incluye al guardar o exportar, sin borrarlo. Restaura los campos en el diseño si quieres volver a ubicarlos en su posición original.
 - 🔐 **Inicio de sesión y roles** (Supabase Auth):
-  - Solo el **administrador crea los usuarios** desde la pestaña Administración (no hay registro público).
+  - El **administrador** crea usuarios de cualquier rol desde Administración; el **Dueño** solo puede crear usuarios Profesionales. No hay registro público.
   - Rol **admin**: gestiona formatos, configuración de la empresa y usuarios.
   - Rol **profesional**: crea historias nuevas y visualiza PDF; puede editar una historia guardada solo si el administrador le concede acceso temporal. No puede eliminarlas.
-  - **Roles personalizados**: el administrador crea/edita roles con permisos para crear historias, visualizar PDF, administrar formatos, configurar la empresa, **consultar informes** y **editar diseños de informes**. La edición temporal de historias se concede por usuario e historia; eliminar historias y gestionar usuarios/roles permanecen exclusivos del administrador.
+  - **Roles personalizados**: el administrador crea/edita roles con permisos para crear historias, visualizar PDF, administrar formatos, configurar la empresa, **consultar informes** y **editar diseños de informes**. La edición temporal de historias se concede por usuario e historia; solo el administrador elimina historias y modifica o elimina usuarios y roles.
   - Rol **pendiente**: sin acceso (cualquier cuenta creada por fuera de la app queda bloqueada hasta que el admin la apruebe).
   - La seguridad se aplica también en la base de datos (políticas RLS): sin sesión aprobada no hay acceso a historias ni formatos.
 - 🏢 **Configuración de la empresa** (Administración, para usuarios con permiso de configurar empresa): nombre, logo, NIT, representante legal, teléfono, correo y dirección. El nombre, logo y texto personalizado del pie web son públicos; los demás datos solo están disponibles para usuarios autorizados. Si dejas el pie vacío se muestran los derechos de autor predeterminados.
@@ -62,17 +62,18 @@ Aplicación web de **historia clínica** con **editor visual del formato** (arra
 10. Ejecuta [`sql/actualizacion-07.sql`](sql/actualizacion-07.sql) para permitir que cada usuario autorizado actualice únicamente su propio nombre. Sin esta migración, cambiar el nombre mostrará un error; el rol y el correo no son editables desde el perfil.
 11. Ejecuta [`sql/actualizacion-08.sql`](sql/actualizacion-08.sql) para proteger los datos de contacto y habilitar el guardado atómico de la configuración de empresa. No almacenes información privada en el pie web, que es público.
 12. Ejecuta [`sql/actualizacion-09.sql`](sql/actualizacion-09.sql) antes de publicar la versión que habilita la edición temporal de historias. La autorización se comprueba en la base de datos y no requiere modificar historias existentes.
+13. Ejecuta [`sql/actualizacion-10.sql`](sql/actualizacion-10.sql) antes de publicar la versión que guarda informes mediante la función con tiempo ampliado. El límite es de 50 segundos para esa operación; si sigue agotándose, revisa el rendimiento y el tamaño de los datos en Supabase.
 
 ### Función de administración de usuarios (obligatoria para crear/eliminar cuentas)
 
-La clave `service_role` nunca debe estar en el navegador ni en GitHub. La función valida el JWT del solicitante y exige su rol `admin` antes de usar la API administrativa.
+La clave `service_role` nunca debe estar en el navegador ni en GitHub. La función valida el JWT y el rol: solo el administrador puede eliminar usuarios o crear cuentas de cualquier rol; el Dueño solo puede crear Profesionales.
 
 **Desde el panel de Supabase:**
-1. En **Edge Functions → Deploy a new function → Via Editor**, crea `manage-users`.
+1. En **Edge Functions → Deploy a new function → Via Editor**, crea `manage-users` (o actualízala si ya existe).
 2. Copia [`supabase/functions/manage-users/index.ts`](supabase/functions/manage-users/index.ts) al editor y despliega.
 3. Desactiva **Verify JWT / Enforce JWT verification** en la configuración de esta función. La función verifica explícitamente el token con `auth.getUser`; no acepta llamadas anónimas ni de usuarios no administradores.
 4. Las variables `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` las proporciona Supabase en el servidor. No copies ninguna clave privada a la aplicación.
-5. Si migras a Hostinger, configura el secreto `ALLOWED_ORIGINS` con los orígenes autorizados separados por comas, por ejemplo `https://arbeygira.github.io,https://tu-dominio.com` (sin rutas ni barra final).
+5. Si migras a Hostinger, configura el secreto `ALLOWED_ORIGINS` con los orígenes autorizados separados por comas, por ejemplo `https://arbeygira.github.io,https://tu-dominio.com` (sin rutas ni barra final). Redespliega la función para habilitar la creación de usuarios Profesionales por el Dueño.
 
 **Alternativa con Supabase CLI autenticada:**
 ```powershell
@@ -113,4 +114,4 @@ Con Node.js, ejecuta `node --test tests/*.test.js` para comprobar historias, inf
 
 ## Seguridad
 
-Con las actualizaciones 03 y 09, RLS aplica permisos por rol y autoriza la edición temporal solo para la historia, usuario y plazo concedidos. Solo administradores eliminan historias y gestionan cuentas/roles. Los demás crean historias y consultan PDF según sus permisos. Un rol con permiso de crear también debe tener permiso de PDF. Los roles de sistema no se eliminan y los personalizados no se pueden eliminar mientras tengan usuarios asignados.
+Con las actualizaciones 03 y 09, RLS aplica permisos por rol y autoriza la edición temporal solo para la historia, usuario y plazo concedidos. Solo administradores eliminan historias y modifican o eliminan cuentas/roles; el Dueño puede crear cuentas Profesionales. Los demás crean historias y consultan PDF según sus permisos. Un rol con permiso de crear también debe tener permiso de PDF. Los roles de sistema no se eliminan y los personalizados no se pueden eliminar mientras tengan usuarios asignados.

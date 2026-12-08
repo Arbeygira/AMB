@@ -10,6 +10,10 @@ const App = (() => {
   let esperaBusquedaHistorias = null;
   let historiaId = null;     // id de la historia en edición (null = nueva)
   let edicionTemporal = false;
+  let versionPermisos = 0;
+  let historiaPermiso = null;
+  let revocarPermisos = false;
+  let guardandoPermisos = false;
   let online = false;        // hay conexión con Supabase
   let usuario = null;        // usuario autenticado (Supabase Auth)
   let perfil = null;         // {rol, nombre} del usuario
@@ -34,6 +38,7 @@ const App = (() => {
   const $ = sel => document.querySelector(sel);
   const esc = Editor.esc;
   const esAdmin = () => !!usuario && perfil?.rol === "admin";
+  const puedeCrearUsuarios = () => !!usuario && (esAdmin() || perfil?.rol === "dueno");
   const puedeCompletarInforme = () => !!usuario && (esAdmin() || perfil?.rol === "dueno");
   const puede = permiso => !!usuario && !!perfil && perfil.rol !== "pendiente" &&
     (esAdmin() || roles.find(r => r.id === perfil.rol)?.permisos?.[permiso] === true);
@@ -69,7 +74,7 @@ const App = (() => {
   function mostrarVista(nombre) {
     if (!exigir(nombre === "editor" ? puede(permisoEditor()) :
       nombre === "informes" ? puede("informes_ver") :
-      nombre === "admin" ? esAdmin() || puede("empresa_editar") :
+      nombre === "admin" ? puedeCrearUsuarios() || puede("empresa_editar") :
       nombre === "formulario" ? !!usuario && !!perfil : true)) return;
     document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
     document.querySelectorAll(".tab").forEach(t =>
@@ -124,6 +129,9 @@ const App = (() => {
       appIniciada = false;
       historias = [];
       versionBusquedaHistorias++;
+      versionPermisos++;
+      historiaPermiso = null;
+      if ($("#dialogPermisos").open) $("#dialogPermisos").close();
       clearTimeout(esperaBusquedaHistorias);
       $("#buscador").value = "";
       formatos = [];
@@ -201,10 +209,10 @@ const App = (() => {
     $("#gestionInformes").classList.toggle("hidden", !puedeCompletarInforme());
     Portada.configurar(puedeCompletarInforme(), toast);
     Personal.configurar(puedeCompletarInforme(), toast);
-    $("#tabAdmin").classList.toggle("hidden", !esAdmin() && !puede("empresa_editar"));
+    $("#tabAdmin").classList.toggle("hidden", !puedeCrearUsuarios() && !puede("empresa_editar"));
     $("#tabNueva").classList.toggle("hidden", !puede("historias_crear"));
     $("#btnNueva").classList.toggle("hidden", !puede("historias_crear"));
-    if (!esAdmin() && !puede(permisoEditor()) && !puede("empresa_editar")) {
+    if (!puedeCrearUsuarios() && !puede(permisoEditor()) && !puede("empresa_editar")) {
       if ($("#view-editor").classList.contains("active") ||
           $("#view-admin").classList.contains("active")) {
         mostrarVista("lista");
@@ -422,7 +430,8 @@ const App = (() => {
 
   function abrirAdmin() {
     $("#panelEmpresa").classList.toggle("hidden", !puede("empresa_editar"));
-    $("#panelUsuarios").classList.toggle("hidden", !esAdmin());
+    $("#panelUsuarios").classList.toggle("hidden", !puedeCrearUsuarios());
+    $("#tablaUsuariosWrap").classList.toggle("hidden", !esAdmin());
     $("#panelRoles").classList.toggle("hidden", !esAdmin());
     $("#cfgNombre").value = config.nombre;
     $("#cfgPie").value = config.pie || "";
@@ -437,6 +446,9 @@ const App = (() => {
     if (esAdmin()) {
       renderRoles();
       cargarUsuarios();
+    } else if (puedeCrearUsuarios()) {
+      $("#nuRol").innerHTML = '<option value="profesional">Profesional</option>';
+      $("#nuRol").value = "profesional";
     }
   }
 
@@ -469,11 +481,12 @@ const App = (() => {
 
   // ---------- Usuarios y roles ----------
   async function crearUsuario() {
-    if (!exigir(esAdmin())) return;
+    if (!exigir(puedeCrearUsuarios())) return;
     const nombre = $("#nuNombre").value.trim();
     const email = $("#nuEmail").value.trim();
     const pass = $("#nuPass").value;
     const rol = $("#nuRol").value;
+    if (!esAdmin() && rol !== "profesional") { toast("Solo puedes crear usuarios con rol Profesional.", "error"); return; }
     if (!nombre || !email || !pass) { toast("Completa nombre, correo y contraseña", "error"); return; }
     if (pass.length < 6) { toast("La contraseña debe tener al menos 6 caracteres", "error"); return; }
     $("#btnCrearUsuario").disabled = true;
@@ -481,7 +494,7 @@ const App = (() => {
       await gestionarUsuario({ action: "create", nombre, email, password: pass, rol });
       toast(`✔ Usuario ${email} creado con rol ${rol}`, "ok");
       $("#nuNombre").value = ""; $("#nuEmail").value = ""; $("#nuPass").value = "";
-      cargarUsuarios();
+      if (esAdmin()) cargarUsuarios();
     } catch (error) {
       toast(error.message, "error");
     } finally {
@@ -1178,28 +1191,108 @@ const App = (() => {
 
   async function permisoHistoria(id, revocar) {
     if (!exigir(esAdmin())) return;
-    const email = prompt("Correo del usuario para " + (revocar ? "revocar" : "autorizar") + " la edición de esta historia:");
-    if (email === null) return;
-    if (!email.trim()) { toast("Ingresa el correo del usuario.", "error"); return; }
-    let horas;
-    if (!revocar) {
-      const valor = prompt("Duración de la autorización en horas (1 a 720):", "24");
-      if (valor === null) return;
-      if (!/^\d+$/.test(valor.trim()) || Number(valor) < 1 || Number(valor) > 720) {
-        toast("La duración debe ser un número entero entre 1 y 720 horas.", "error"); return;
-      }
-      horas = Number(valor);
-    }
+    if (guardandoPermisos) return;
+    const version = ++versionPermisos;
     const solicitante = usuario.id;
-    const { data, error } = await sb.from("perfiles").select("id, nombre, rol").eq("email", email.trim().toLowerCase()).maybeSingle();
-    if (usuario?.id !== solicitante || !esAdmin()) return;
-    if (error || !data) { toast("No se encontró el usuario: " + (error?.message || "verifica el correo."), "error"); return; }
-    const params = { historia: id, destinatario: data.id };
-    if (!revocar) params.horas = horas;
-    const resultado = await sb.rpc(revocar ? "revocar_edicion_historia" : "conceder_edicion_historia", params);
-    if (usuario?.id !== solicitante) return;
-    if (resultado.error) { toast("No se pudo actualizar el permiso: " + resultado.error.message, "error"); return; }
-    toast(revocar ? "Permiso revocado." : `Edición autorizada para ${data.nombre} durante ${horas} hora(s).`, "ok");
+    historiaPermiso = id;
+    revocarPermisos = revocar;
+    $("#tituloPermisos").textContent = revocar ? "Revocar edición de esta historia" : "Autorizar edición de esta historia";
+    $("#detallePermisos").textContent = "Selecciona uno o varios usuarios.";
+    $("#horasPermisosWrap").classList.toggle("hidden", revocar);
+    $("#usuariosPermisos").replaceChildren();
+    $("#estadoPermisos").textContent = "Cargando usuarios…";
+    $("#aplicarPermisos").disabled = true;
+    if (!$("#dialogPermisos").open) $("#dialogPermisos").showModal();
+    async function consultarUsuarios() {
+      const lista = [];
+      for (let inicio = 0; ; inicio += 100) {
+        const { data, error } = await sb.from("perfiles").select("id,nombre,email,rol")
+          .order("nombre").order("id", { ascending: true })
+          .range(inicio, inicio + 99);
+        if (error) throw new Error(error.message);
+        lista.push(...data);
+        if (data.length < 100) return lista;
+      }
+    }
+    try {
+      const [personas, permisos] = await Promise.all([
+        consultarUsuarios(),
+        (async () => {
+          const lista = [];
+          for (let inicio = 0; ; inicio += 100) {
+            const { data, error } = await sb.from("permisos_edicion_historia").select("usuario_id,vence_en")
+              .eq("historia_id", id).order("usuario_id").range(inicio, inicio + 99);
+            if (error) throw new Error(error.message);
+            lista.push(...data);
+            if (data.length < 100) return lista;
+          }
+        })()
+      ]);
+      if (version !== versionPermisos || usuario?.id !== solicitante || !esAdmin()) return;
+      const porUsuario = new Map(permisos.map(p => [p.usuario_id, p]));
+      const elegibles = personas.filter(p => revocar ? porUsuario.has(p.id) :
+        !["admin", "pendiente"].includes(p.rol) && roles.some(r => r.id === p.rol && r.permisos?.historias_pdf));
+      elegibles.forEach(persona => {
+        const label = document.createElement("label");
+        label.className = "permisos-opcion";
+        const casilla = document.createElement("input");
+        casilla.type = "checkbox"; casilla.value = persona.id;
+        casilla.dataset.nombre = persona.nombre || persona.email || "Usuario";
+        const texto = document.createElement("span");
+        const permiso = porUsuario.get(persona.id);
+        texto.textContent = `${persona.nombre || "Sin nombre"} (${persona.email || "sin correo"})` +
+          (permiso ? ` — autorización hasta ${fecha(permiso.vence_en)}` : "");
+        label.append(casilla, texto); $("#usuariosPermisos").appendChild(label);
+      });
+      $("#estadoPermisos").textContent = elegibles.length ? "" : revocar
+        ? "Esta historia no tiene autorizaciones para revocar."
+        : "No hay usuarios autorizados para consultar historias.";
+      $("#aplicarPermisos").disabled = !elegibles.length;
+    } catch (error) {
+      if (version === versionPermisos && usuario?.id === solicitante)
+        $("#estadoPermisos").textContent = "No se pudieron cargar los usuarios: " + error.message;
+    }
+  }
+
+  async function aplicarPermisosHistoria() {
+    if (!exigir(esAdmin()) || guardandoPermisos || !historiaPermiso) return;
+    const seleccion = [...$("#usuariosPermisos").querySelectorAll('input[type="checkbox"]:checked')];
+    if (!seleccion.length) { $("#estadoPermisos").textContent = "Selecciona al menos un usuario."; return; }
+    const horas = Number($("#horasPermisos").value);
+    if (!revocarPermisos && (!Number.isInteger(horas) || horas < 1 || horas > 720)) {
+      $("#estadoPermisos").textContent = "La duración debe ser un número entero entre 1 y 720 horas."; return;
+    }
+    const solicitante = usuario.id, historia = historiaPermiso, revocar = revocarPermisos, version = versionPermisos;
+    guardandoPermisos = true;
+    $("#aplicarPermisos").disabled = true;
+    $("#cancelarPermisos").disabled = true;
+    $("#estadoPermisos").textContent = "Actualizando autorizaciones…";
+    const errores = [];
+    let completos = 0;
+    try {
+      for (const casilla of seleccion) {
+        if (usuario?.id !== solicitante || version !== versionPermisos) return;
+        const params = { historia, destinatario: casilla.value };
+        if (!revocar) params.horas = horas;
+        const { error } = await sb.rpc(revocar ? "revocar_edicion_historia" : "conceder_edicion_historia", params);
+        if (usuario?.id !== solicitante || version !== versionPermisos) return;
+        if (error) errores.push(casilla.dataset.nombre + ": " + error.message);
+        else { completos++; casilla.checked = false; }
+      }
+      if (errores.length) {
+        $("#estadoPermisos").textContent = `${completos} autorización(es) actualizada(s). No se pudo actualizar: ${errores.join("; ")}`;
+      } else {
+        $("#dialogPermisos").close();
+        toast(`${completos} autorización(es) ${revocar ? "revocada(s)" : "concedida(s)"}.`, "ok");
+      }
+    } catch (error) {
+      if (usuario?.id === solicitante && version === versionPermisos)
+        $("#estadoPermisos").textContent = `${completos} autorización(es) actualizada(s). Error: ${error.message}`;
+    } finally {
+      guardandoPermisos = false;
+      $("#aplicarPermisos").disabled = false;
+      $("#cancelarPermisos").disabled = false;
+    }
   }
 
   async function eliminarHistoria(id) {
@@ -1373,12 +1466,15 @@ const App = (() => {
       if (!layout || JSON.stringify(jsonOrdenado([formato.campos, formato.portada || Portada.predeterminada(), formato.secciones || []])) !==
           JSON.stringify(jsonOrdenado([layout.campos, layout.portada || Portada.predeterminada(), layout.secciones || []])))
         throw new Error("El diseño tiene cambios sin guardar o cambió en otro equipo. Guarda o recarga el diseño antes de guardar el informe.");
-      const consulta = informeGuardado
-        ? sb.from("informes_guardados").update(registro).eq("id", informeGuardado.id).eq("actualizado_en", informeGuardado.actualizado_en)
-        : sb.from("informes_guardados").insert({ ...registro, creado_por: solicitante });
-      const { data, error } = await consulta.select("id,actualizado_en").maybeSingle();
+      const { data, error } = await sb.rpc("guardar_informe", {
+        informe_id: informeGuardado?.id || null, version_anterior: informeGuardado?.actualizado_en || null,
+        informe_nombre: registro.nombre, informe_desde: registro.desde, informe_hasta: registro.hasta,
+        informe_formato: registro.formato_id, informe_datos: registro.datos
+      }).maybeSingle();
       if (usuario?.id !== solicitante) return;
-      if (error) throw new Error("No se pudo guardar el informe: " + error.message);
+      if (error) throw new Error(error.code === "57014"
+        ? "La base de datos agotó el tiempo para guardar. La información sigue en pantalla; no recargues. Revisa el rendimiento y el tamaño del informe en Supabase."
+        : "No se pudo guardar el informe: " + error.message);
       if (!data) throw new Error("El informe cambió o fue eliminado. Ábrelo de nuevo antes de guardar.");
       informeGuardado = data;
       try {
@@ -1524,6 +1620,10 @@ const App = (() => {
       }));
     $("#btnNueva").addEventListener("click", nuevaHistoria);
     $("#btnGuardarHistoria").addEventListener("click", guardarHistoria);
+    $("#aplicarPermisos").addEventListener("click", aplicarPermisosHistoria);
+    $("#cancelarPermisos").addEventListener("click", () => { if (!guardandoPermisos) $("#dialogPermisos").close(); });
+    $("#dialogPermisos").addEventListener("cancel", e => { if (guardandoPermisos) e.preventDefault(); });
+    $("#dialogPermisos").addEventListener("close", () => { versionPermisos++; historiaPermiso = null; });
     $("#btnImprimir").addEventListener("click", verPdf);
     $("#cerrarPdf").addEventListener("click", () => $("#visorPdf").close());
     $("#visorPdf").addEventListener("close", Pdf.cerrar);

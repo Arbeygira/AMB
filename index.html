@@ -7,7 +7,7 @@
   <link rel="icon" id="favicon" href="favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=17" />
+  <link rel="stylesheet" href="css/styles.css?v=18" />
 </head>
 <body>
   <header class="topbar">
@@ -285,7 +285,7 @@
         <button class="btn primary" id="btnCrearUsuario">Crear usuario</button>
         <p class="muted">Entrega al usuario su correo y contraseña inicial para que ingrese.</p>
       </div>
-      <div class="table-wrap">
+      <div class="table-wrap" id="tablaUsuariosWrap">
         <table id="tablaUsuarios">
           <thead>
             <tr><th>Nombre</th><th>Correo</th><th>Rol</th><th>Creado</th><th>Acciones</th></tr>
@@ -293,7 +293,7 @@
           <tbody></tbody>
         </table>
       </div>
-      <p class="muted admin-nota">Solo el administrador puede editar o eliminar historias y administrar usuarios y roles. Los demás pueden crear historias y consultar PDF según los permisos de su rol.</p>
+      <p class="muted admin-nota">El Dueño puede crear usuarios Profesionales; solo el administrador puede cambiar roles o eliminar usuarios.</p>
     </div>
     <div class="panel panel-sep" id="panelRoles">
       <div class="panel-head"><h2>Roles y permisos</h2></div>
@@ -305,7 +305,7 @@
         <label><input type="checkbox" id="rolEmpresa" /> Configurar empresa</label>
         <label><input type="checkbox" id="rolInformesVer" /> Consultar informes</label>
         <label><input type="checkbox" id="rolInformesEditar" /> Editar diseños de informes</label>
-        <p class="muted">Editar/eliminar historias y gestionar usuarios/roles son facultades exclusivas del administrador.</p>
+        <p class="muted">Solo el administrador elimina historias y modifica o elimina usuarios y roles. Puede autorizar temporalmente la edición de una historia.</p>
         <div class="toolbar-actions">
           <button class="btn primary" type="submit">Guardar rol</button>
           <button class="btn" type="button" id="btnCancelarRol">Nuevo rol</button>
@@ -343,6 +343,23 @@
   </div>
 
   <div id="toast" class="toast hidden"></div>
+
+  <dialog id="dialogPermisos" class="permisos-dialog" aria-labelledby="tituloPermisos">
+    <h2 id="tituloPermisos">Autorización de edición</h2>
+    <p id="detallePermisos" class="muted"></p>
+    <details open>
+      <summary>Seleccionar usuarios</summary>
+      <div id="usuariosPermisos" class="permisos-usuarios"></div>
+    </details>
+    <label id="horasPermisosWrap">Duración en horas (1 a 720)
+      <input id="horasPermisos" type="number" min="1" max="720" step="1" value="24" />
+    </label>
+    <p id="estadoPermisos" role="status" class="muted"></p>
+    <div class="toolbar-actions">
+      <button class="btn primary" type="button" id="aplicarPermisos">Aplicar</button>
+      <button class="btn" type="button" id="cancelarPermisos">Cancelar</button>
+    </div>
+  </dialog>
   <dialog id="dialogPerfil" aria-labelledby="perfilTitulo">
     <div class="perfil-head">
       <h2 id="perfilTitulo">Mi perfil</h2>
@@ -390,6 +407,6 @@
   <script src="js/portada.js?v=18"></script>
   <script src="js/personal.js?v=18"></script>
   <script src="js/informes.js?v=17"></script>
-  <script src="js/app.js?v=18"></script>
+  <script src="js/app.js?v=19"></script>
 </body>
 </html>

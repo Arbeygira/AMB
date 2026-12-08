@@ -31,11 +31,12 @@ Deno.serve(async req => {
     console.error("No se pudo validar el administrador", profileError.code);
     return reply(500, { error: "No se pudo validar el rol" });
   }
-  if (profile.rol !== "admin") return reply(403, { error: "Solo administradores" });
+  if (!["admin", "dueno"].includes(profile.rol)) return reply(403, { error: "No tienes permiso para gestionar usuarios" });
   let body;
   try { body = await req.json(); }
   catch { return reply(400, { error: "Solicitud JSON invalida" }); }
   if (body.action === "delete") {
+    if (profile.rol !== "admin") return reply(403, { error: "Solo administradores pueden eliminar usuarios" });
     if (typeof body.id !== "string" || !/^[0-9a-f-]{36}$/i.test(body.id))
       return reply(400, { error: "Usuario invalido" });
     if (body.id === auth.user.id) return reply(403, { error: "No puedes eliminar tu propia cuenta" });
@@ -55,6 +56,8 @@ Deno.serve(async req => {
   if (typeof nombre !== "string" || !nombre.trim() || typeof email !== "string" ||
       !email.includes("@") || typeof password !== "string" || password.length < 6 || typeof rol !== "string")
     return reply(400, { error: "Completa nombre, correo, rol y contrasena (minimo 6 caracteres)" });
+  if (profile.rol === "dueno" && rol !== "profesional")
+    return reply(403, { error: "El Dueño solo puede crear usuarios con rol Profesional" });
   const { data: role, error: roleError } = await admin.from("roles").select("id").eq("id", rol).single();
   if (roleError || !role) return reply(400, { error: "Rol inexistente" });
   const { data, error } = await admin.auth.admin.createUser({

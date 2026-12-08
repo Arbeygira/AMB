@@ -214,7 +214,17 @@ test("guarda y abre el personal junto con el informe sin modificar historias", a
     vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "js", archivo), "utf8"), portadaContext);
   const portada = vm.runInContext("Portada", portadaContext);
   await portada.cargar({ evento: "Evento" });
-  const sb = { from(tabla) {
+  let falloGuardar = false;
+  const sb = { rpc(nombre, params) {
+    assert.equal(nombre, "guardar_informe");
+    if (falloGuardar) return { maybeSingle: async () => ({ data: null, error: {
+      code: "57014", message: "canceling statement due to statement timeout"
+    } }) };
+    guardado = { nombre: params.informe_nombre, desde: params.informe_desde, hasta: params.informe_hasta,
+      formato_id: params.informe_formato, datos: params.informe_datos, creado_por: "usuario",
+      id: "guardado", actualizado_en: "fecha" };
+    return { maybeSingle: async () => ({ data: { id: "guardado", actualizado_en: "fecha" }, error: null }) };
+  }, from(tabla) {
     if (tabla === "informes_formatos") return {
       select() { return this; }, eq() { return this; },
       maybeSingle: async () => ({ data: { layout: diseño }, error: null })
@@ -243,6 +253,13 @@ test("guarda y abre el personal junto con el informe sin modificar historias", a
   vm.runInContext(fuente, context);
   const app = vm.runInContext("App", context);
   app.sesion();
+  falloGuardar = true;
+  await app.guardarInformeCompleto();
+  assert.match(elemento("#toast").textContent, /no recargues/);
+  assert.equal(personal.obtener()[0].campos.nombre, "Ana");
+  assert.equal(portada.obtener().evento, "Evento");
+  assert.equal(elemento("#formInforme").inert, false);
+  falloGuardar = false;
   await app.guardarInformeCompleto();
   assert.equal(guardado.datos.personal[0].campos.nombre, "Ana");
   assert.equal(guardado.datos.personal[0].campos.firma, png);

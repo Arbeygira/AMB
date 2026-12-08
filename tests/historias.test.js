@@ -102,43 +102,82 @@ test("descarta respuestas antiguas y no permite consultas con comodines", async 
 
 test("autoriza y revoca únicamente para el usuario y la historia elegidos", async () => {
   const elementos = {};
-  const respuestas = [];
   const llamadas = [];
+  let falloOtro = false;
+  class Elemento {
+    constructor() {
+      this.children = []; this.dataset = {}; this.value = ""; this.textContent = "";
+      this.classList = { toggle() {} };
+    }
+    append(...els) { this.children.push(...els); }
+    appendChild(el) { this.children.push(el); }
+    replaceChildren() { this.children = []; }
+    querySelectorAll() { return this.children.map(label => label.children[0]).filter(c => c.checked); }
+    showModal() { this.open = true; }
+    close() { this.open = false; }
+  }
+  const elemento = id => elementos[id] ||= new Elemento();
+  elemento("#horasPermisos").value = "24";
   const context = vm.createContext({
-    document: { querySelector: id => elementos[id] ||= { textContent: "", className: "" }, addEventListener() {} },
+    document: { querySelector: elemento, createElement: () => new Elemento(), addEventListener() {} },
     Editor: { esc: String }, setTimeout() {}, clearTimeout() {},
-    prompt: () => respuestas.shift(),
     sb: {
       from(tabla) {
-        assert.equal(tabla, "perfiles");
-        return { select() { return this; }, eq(campo, valor) {
-          assert.equal(campo, "email"); assert.equal(valor, "usuario@example.test"); return this;
-        }, async maybeSingle() { return { data: { id: "usuario", nombre: "Usuario" }, error: null }; } };
+        return { select() { return this; }, eq() { return this; }, order() { return this; },
+          async range() { return { data: tabla === "perfiles"
+            ? [{ id: "usuario", nombre: "Usuario", email: "usuario@example.test", rol: "profesional" },
+              { id: "otro", nombre: "Otro", email: "otro@example.test", rol: "profesional" }]
+            : [{ usuario_id: "usuario", vence_en: "2026-12-10T00:00:00Z" }], error: null }; }
+        };
       },
-      async rpc(nombre, params) { llamadas.push({ nombre, params }); return { error: null }; }
+      async rpc(nombre, params) {
+        llamadas.push({ nombre, params });
+        return { error: falloOtro && params.destinatario === "otro" ? { message: "Fallo simulado" } : null };
+      }
     }
   });
   const archivo = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
   const fuente = archivo.replace(
     "return { nuevaHistoria, abrirHistoria, eliminarHistoria, permisoHistoria, cambiarRol, eliminarUsuario, editarRol, eliminarRol };",
-    `return { permisoHistoria, sesion(rol) { usuario = { id: "administrador" }; perfil = { rol }; } };`
+    `return { permisoHistoria, aplicarPermisosHistoria, sesion(rol) { usuario = { id: "administrador" }; perfil = { rol };
+      roles = [{ id: "profesional", permisos: { historias_pdf: true } }]; } };`
   );
   vm.runInContext(fuente, context);
   const app = vm.runInContext("App", context);
   app.sesion("admin");
-  respuestas.push("usuario@example.test", "24");
   await app.permisoHistoria("historia", false);
+  const opciones = elemento("#usuariosPermisos").children;
+  assert.equal(opciones.length, 2);
+  opciones[0].children[0].checked = true;
+  opciones[1].children[0].checked = true;
+  await app.aplicarPermisosHistoria();
   assert.equal(llamadas[0].nombre, "conceder_edicion_historia");
   assert.equal(llamadas[0].params.historia, "historia");
   assert.equal(llamadas[0].params.destinatario, "usuario");
   assert.equal(llamadas[0].params.horas, 24);
-  respuestas.push("usuario@example.test");
+  assert.equal(llamadas[1].params.destinatario, "otro");
   await app.permisoHistoria("historia", true);
-  assert.equal(llamadas[1].nombre, "revocar_edicion_historia");
-  respuestas.push("usuario@example.test", "0");
+  assert.equal(elemento("#usuariosPermisos").children.length, 1);
+  elemento("#usuariosPermisos").children[0].children[0].checked = true;
+  await app.aplicarPermisosHistoria();
+  assert.equal(llamadas[2].nombre, "revocar_edicion_historia");
+  elemento("#horasPermisos").value = "0";
   await app.permisoHistoria("historia", false);
-  assert.equal(llamadas.length, 2);
+  elemento("#usuariosPermisos").children[0].children[0].checked = true;
+  await app.aplicarPermisosHistoria();
+  assert.equal(llamadas.length, 3);
   app.sesion("profesional");
   await app.permisoHistoria("historia", true);
-  assert.equal(llamadas.length, 2);
+  assert.equal(llamadas.length, 3);
+  app.sesion("admin");
+  elemento("#horasPermisos").value = "24";
+  await app.permisoHistoria("historia", false);
+  const pendientes = elemento("#usuariosPermisos").children;
+  pendientes[0].children[0].checked = true;
+  pendientes[1].children[0].checked = true;
+  falloOtro = true;
+  await app.aplicarPermisosHistoria();
+  assert.equal(pendientes[0].children[0].checked, false);
+  assert.equal(pendientes[1].children[0].checked, true);
+  assert.match(elemento("#estadoPermisos").textContent, /1 autorización.*Fallo simulado/);
 });
