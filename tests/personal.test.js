@@ -172,7 +172,7 @@ test("copia una sección clínica como plantilla manual sin alterar la original"
   });
   const archivo = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
   const fuente = archivo.replace(
-    "return { nuevaHistoria, abrirHistoria, eliminarHistoria, cambiarRol, eliminarUsuario, editarRol, eliminarRol };",
+    "return { nuevaHistoria, abrirHistoria, eliminarHistoria, permisoHistoria, cambiarRol, eliminarUsuario, editarRol, eliminarRol };",
     `return { nuevaSeccion, sesion() { usuario = { id: "usuario" }; perfil = { rol: "admin" };
       modoInforme = true; formatoEditorId = "diseno"; parteEditorInforme = "campos"; } };`
   );
@@ -235,7 +235,7 @@ test("guarda y abre el personal junto con el informe sin modificar historias", a
   });
   const archivo = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
   const fuente = archivo.replace(
-    "return { nuevaHistoria, abrirHistoria, eliminarHistoria, cambiarRol, eliminarUsuario, editarRol, eliminarRol };",
+    "return { nuevaHistoria, abrirHistoria, eliminarHistoria, permisoHistoria, cambiarRol, eliminarUsuario, editarRol, eliminarRol };",
     `return { guardarInformeCompleto, abrirInformeGuardado,
       sesion() { usuario = { id: "usuario" }; perfil = { rol: "admin" }; } };`
   );
@@ -288,7 +288,7 @@ test("al cambiar la opción regenera y revierte la selección si falla", async (
   });
   const archivo = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
   const fuente = archivo.replace(
-    "return { nuevaHistoria, abrirHistoria, eliminarHistoria, cambiarRol, eliminarUsuario, editarRol, eliminarRol };",
+    "return { nuevaHistoria, abrirHistoria, eliminarHistoria, permisoHistoria, cambiarRol, eliminarUsuario, editarRol, eliminarRol };",
     `return { cambiarAtenciones, sesion() { usuario = { id: "usuario" }; perfil = { rol: "admin" }; } };`
   );
   assert.notEqual(fuente, archivo);

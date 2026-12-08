@@ -55,7 +55,7 @@ function entorno() {
   });
   const archivo = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
   const fuente = archivo.replace(
-    "return { nuevaHistoria, abrirHistoria, eliminarHistoria, cambiarRol, eliminarUsuario, editarRol, eliminarRol };",
+    "return { nuevaHistoria, abrirHistoria, eliminarHistoria, permisoHistoria, cambiarRol, eliminarUsuario, editarRol, eliminarRol };",
     `return { guardarNombrePropio, guardarClavePropia, alternarMenuPerfil,
       sesion(u, p, r = []) { usuario = u; perfil = p; roles = r; },
       cerrar() { versionPerfil++; document.querySelector("#dialogPerfil").open = false; },

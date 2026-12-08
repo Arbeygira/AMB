@@ -23,7 +23,7 @@ function entorno() {
   });
   const archivo = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
   const fuente = archivo.replace(
-    "return { nuevaHistoria, abrirHistoria, eliminarHistoria, cambiarRol, eliminarUsuario, editarRol, eliminarRol };",
+    "return { nuevaHistoria, abrirHistoria, eliminarHistoria, permisoHistoria, cambiarRol, eliminarUsuario, editarRol, eliminarRol };",
     `return { guardarConfig, sesion(d) {
       usuario = { id: "usuario-1" }; perfil = { rol: "admin" };
       config = { nombre: "Empresa original", logo: "", otro: "conservado" };

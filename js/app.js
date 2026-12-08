@@ -9,6 +9,7 @@ const App = (() => {
   let versionBusquedaHistorias = 0;
   let esperaBusquedaHistorias = null;
   let historiaId = null;     // id de la historia en edición (null = nueva)
+  let edicionTemporal = false;
   let online = false;        // hay conexión con Supabase
   let usuario = null;        // usuario autenticado (Supabase Auth)
   let perfil = null;         // {rol, nombre} del usuario
@@ -40,7 +41,7 @@ const App = (() => {
     if (!autorizado) toast("No tienes permiso para esta acción.", "error");
     return autorizado;
   }
-  const soloLectura = () => !!historiaId && !esAdmin();
+  const soloLectura = () => !!historiaId && !esAdmin() && !edicionTemporal;
   const permisoEditor = () => modoInforme ? "informes_editar" : "formatos_editar";
 
   function toast(msg, tipo = "") {
@@ -133,6 +134,7 @@ const App = (() => {
       $("#selInformeGuardado").innerHTML = '<option value="">Nuevo informe</option>';
       $("#nombreInforme").value = "";
       historiaId = null;
+      edicionTemporal = false;
       $("#hojaFormulario").replaceChildren();
       $("#hojaEditor").replaceChildren();
       $("#tablaHistorias tbody").replaceChildren();
@@ -899,7 +901,7 @@ const App = (() => {
     actualizarCondicionales();
     sheet.classList.toggle("solo-lectura", soloLectura());
     if (soloLectura()) sheet.querySelectorAll("input,select,textarea,button").forEach(el => { el.disabled = true; });
-    $("#btnGuardarHistoria").classList.toggle("hidden", soloLectura() || !puede("historias_crear"));
+    $("#btnGuardarHistoria").classList.toggle("hidden", historiaId ? soloLectura() : !puede("historias_crear"));
     $("#selFormatoForm").disabled = soloLectura();
     $("#btnImprimir").classList.toggle("hidden", !puede("historias_pdf"));
     ajustarEscala();
@@ -1044,9 +1046,9 @@ const App = (() => {
     const version = ++versionBusquedaHistorias;
     historias = [];
     renderLista(true);
-    if (!filtro || !puede("historias_pdf")) return;
-    if (/[%_*\\]/.test(filtro)) {
-      $("#estadoHistorias").textContent = "El documento no puede contener %, _, * o \\.";
+    if ((!filtro && !esAdmin()) || !puede("historias_pdf")) return;
+    if (/[%_*\\(),"]/.test(filtro)) {
+      $("#estadoHistorias").textContent = "La búsqueda no puede contener %, _, *, \\, paréntesis, comas ni comillas.";
       return;
     }
     if (!online) {
@@ -1054,23 +1056,29 @@ const App = (() => {
       return;
     }
     $("#estadoHistorias").textContent = "Consultando historias…";
-    const { data, error } = await sb.from("historias_clinicas")
-      .select("id, paciente_nombre, paciente_documento, creado_en, actualizado_en")
-      .ilike("paciente_documento", `%${filtro}%`)
-      .order("actualizado_en", { ascending: false });
-    if (version !== versionBusquedaHistorias) return;
-    if (error) {
-      $("#estadoHistorias").textContent = "No se pudieron consultar las historias.";
-      toast("Error cargando historias: " + error.message, "error");
-      return;
+    const resultados = [];
+    for (let inicio = 0; ; inicio += 100) {
+      let consulta = sb.from("historias_clinicas")
+        .select("id, paciente_nombre, paciente_documento, creado_en, actualizado_en");
+      if (filtro) consulta = consulta.or(`paciente_documento.ilike.%${filtro}%,paciente_nombre.ilike.%${filtro}%`);
+      const { data, error } = await consulta.order("actualizado_en", { ascending: false })
+        .order("id").range(inicio, inicio + 99);
+      if (version !== versionBusquedaHistorias) return;
+      if (error) {
+        $("#estadoHistorias").textContent = "No se pudieron consultar las historias.";
+        toast("Error cargando historias: " + error.message, "error");
+        return;
+      }
+      resultados.push(...data);
+      if (data.length < 100) break;
     }
-    historias = data || [];
+    historias = resultados;
     renderLista();
   }
 
   function renderLista(consultando = false) {
     const filtro = $("#buscador").value.trim();
-    const filtradas = filtro ? historias : [];
+    const filtradas = filtro || esAdmin() ? historias : [];
 
     const tbody = $("#tablaHistorias tbody");
     tbody.innerHTML = filtradas.map(h => `
@@ -1080,12 +1088,14 @@ const App = (() => {
         <td>${fecha(h.creado_en)}</td>
         <td>${fecha(h.actualizado_en)}</td>
         <td class="t-right">
-          <button class="btn small" onclick="App.abrirHistoria('${h.id}')">${esAdmin() ? "Editar" : "Ver PDF"}</button>
+          <button class="btn small" onclick="App.abrirHistoria('${h.id}')">${esAdmin() ? "Editar" : "Abrir"}</button>
+          ${esAdmin() ? `<button class="btn small" onclick="App.permisoHistoria('${h.id}', false)">Autorizar edición</button>
+          <button class="btn small" onclick="App.permisoHistoria('${h.id}', true)">Revocar edición</button>` : ""}
           ${esAdmin() ? `<button class="btn small danger" onclick="App.eliminarHistoria('${h.id}')">Eliminar</button>` : ""}
         </td>
       </tr>`).join("");
-    $("#listaVacia").classList.toggle("hidden", consultando || !filtro || filtradas.length > 0);
-    $("#estadoHistorias").textContent = filtro ? "" : "Escribe un documento para consultar historias.";
+    $("#listaVacia").classList.toggle("hidden", consultando || (!filtro && !esAdmin()) || filtradas.length > 0);
+    $("#estadoHistorias").textContent = filtro || esAdmin() ? "" : "Escribe un nombre o documento para consultar historias.";
   }
 
   const fecha = iso => iso ? new Date(iso).toLocaleString("es-CO", { dateStyle: "medium", timeStyle: "short" }) : "—";
@@ -1093,6 +1103,7 @@ const App = (() => {
   function nuevaHistoria() {
     if (!exigir(puede("historias_crear"))) return;
     historiaId = null;
+    edicionTemporal = false;
     $("#formTitulo").textContent = "Nueva historia clínica";
     mostrarVista("formulario");
     renderFormulario({});
@@ -1100,10 +1111,20 @@ const App = (() => {
 
   async function abrirHistoria(id) {
     if (!exigir(puede("historias_pdf"))) return;
+    const solicitante = usuario.id;
+    let habilitada = false;
+    if (!esAdmin()) {
+      const permiso = await sb.rpc("puede_editar_historia", { historia: id });
+      if (usuario?.id !== solicitante) return;
+      if (permiso.error) { toast("No se pudo verificar el permiso de edición: " + permiso.error.message, "error"); return; }
+      habilitada = permiso.data === true;
+    }
     const { data, error } = await sb.from("historias_clinicas")
       .select("*").eq("id", id).single();
+    if (usuario?.id !== solicitante) return;
     if (error) { toast("Error: " + error.message, "error"); return; }
     historiaId = id;
+    edicionTemporal = habilitada;
     $("#formTitulo").textContent = "Historia de " + (data.paciente_nombre || "(sin nombre)");
     // Usa el formato con el que se creó la historia, si aún existe
     const fmt = (data.datos || {})._formato;
@@ -1111,14 +1132,14 @@ const App = (() => {
     syncSelectores();
     mostrarVista("formulario");
     renderFormulario(data.datos || {});
-    if (!esAdmin()) {
+    if (!esAdmin() && !edicionTemporal) {
       await verPdf();
       mostrarVista("lista");
     }
   }
 
   async function guardarHistoria() {
-    if (!exigir(historiaId ? esAdmin() : puede("historias_crear"))) return;
+    if (!exigir(historiaId ? !soloLectura() : puede("historias_crear"))) return;
     if ($("#btnGuardarHistoria").disabled) return;
     const datos = leerFormulario();
     datos._formato = formatoFormId; // recuerda el formato usado
@@ -1153,6 +1174,32 @@ const App = (() => {
         if (!esAdmin()) mostrarVista("lista");
       }
     } finally { $("#btnGuardarHistoria").disabled = false; }
+  }
+
+  async function permisoHistoria(id, revocar) {
+    if (!exigir(esAdmin())) return;
+    const email = prompt("Correo del usuario para " + (revocar ? "revocar" : "autorizar") + " la edición de esta historia:");
+    if (email === null) return;
+    if (!email.trim()) { toast("Ingresa el correo del usuario.", "error"); return; }
+    let horas;
+    if (!revocar) {
+      const valor = prompt("Duración de la autorización en horas (1 a 720):", "24");
+      if (valor === null) return;
+      if (!/^\d+$/.test(valor.trim()) || Number(valor) < 1 || Number(valor) > 720) {
+        toast("La duración debe ser un número entero entre 1 y 720 horas.", "error"); return;
+      }
+      horas = Number(valor);
+    }
+    const solicitante = usuario.id;
+    const { data, error } = await sb.from("perfiles").select("id, nombre, rol").eq("email", email.trim().toLowerCase()).maybeSingle();
+    if (usuario?.id !== solicitante || !esAdmin()) return;
+    if (error || !data) { toast("No se encontró el usuario: " + (error?.message || "verifica el correo."), "error"); return; }
+    const params = { historia: id, destinatario: data.id };
+    if (!revocar) params.horas = horas;
+    const resultado = await sb.rpc(revocar ? "revocar_edicion_historia" : "conceder_edicion_historia", params);
+    if (usuario?.id !== solicitante) return;
+    if (resultado.error) { toast("No se pudo actualizar el permiso: " + resultado.error.message, "error"); return; }
+    toast(revocar ? "Permiso revocado." : `Edición autorizada para ${data.nombre} durante ${horas} hora(s).`, "ok");
   }
 
   async function eliminarHistoria(id) {
@@ -1503,7 +1550,7 @@ const App = (() => {
       clearTimeout(esperaBusquedaHistorias);
       historias = [];
       renderLista(true);
-      if ($("#buscador").value.trim())
+      if ($("#buscador").value.trim() || esAdmin())
         esperaBusquedaHistorias = setTimeout(cargarHistorias, 300);
     });
     $("#btnGuardarFormato").addEventListener("click", guardarFormato);
@@ -1576,5 +1623,5 @@ const App = (() => {
 
   document.addEventListener("DOMContentLoaded", init);
 
-  return { nuevaHistoria, abrirHistoria, eliminarHistoria, cambiarRol, eliminarUsuario, editarRol, eliminarRol };
+  return { nuevaHistoria, abrirHistoria, eliminarHistoria, permisoHistoria, cambiarRol, eliminarUsuario, editarRol, eliminarRol };
 })();

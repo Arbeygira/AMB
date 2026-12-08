@@ -6,7 +6,7 @@ Aplicación web de **historia clínica** con **editor visual del formato** (arra
 
 ## Funcionalidades
 
-- 📋 **Listado de historias**: escribe un documento completo o parcial para consultar; con el campo vacío no se cargan ni muestran historias. Solo administradores editan/eliminan historias guardadas; los demás las consultan en un visor PDF con descarga. Esta medida evita la visualización inicial, pero no sustituye los permisos de acceso de Supabase.
+- 📋 **Listado de historias**: busca por nombre o documento completo o parcial. El administrador ve todas las historias al entrar; para otros usuarios el listado permanece vacío hasta que escriban una búsqueda. El administrador puede autorizar por correo a un usuario con permiso de consulta para editar una historia específica entre 1 y 720 horas, o revocar la autorización. La base de datos comprueba el vencimiento al guardar; si vence mientras se edita, solicita una nueva autorización antes de guardar. Solo el administrador puede eliminar historias.
 - 📝 **Formulario de historia clínica**: datos del paciente, consulta, antecedentes, signos vitales, examen físico, diagnóstico y plan. PDF tamaño carta con fotos y firmas (`Ver PDF`). Selector de formato para elegir el diseño con el que se diligencia cada historia.
 - 🎨 **Editor de formato**: 
   - Arrastra cualquier campo con el mouse para cambiar su posición.
@@ -22,6 +22,7 @@ Aplicación web de **historia clínica** con **editor visual del formato** (arra
   - 🗂 **Varios formatos**: crea, duplica, renombra y elimina formatos; cada historia recuerda el formato con que fue creada.
 - ☁️ **Supabase**: las historias y los formatos se guardan en la nube. Si no hay conexión, los formatos usan respaldo local (localStorage).
 - **Informes de atención**: selecciona un rango inclusivo de fechas de consulta/atención (`fecha_consulta`) para obtener una hoja por atención con paciente, fecha, resumen de motivo/enfermedad/diagnóstico/plan y fotos APH. Las historias sin fecha de consulta no se incluyen. Descarga todas las hojas en un PDF.
+  - En el PDF, las secciones de atención se ajustan a una página cuando es posible sin reducirlas más de aproximadamente un 13 %. Si el contenido necesita más espacio se usan páginas adicionales, procurando no cortar texto ni fotos; si no se encuentra un corte seguro se informa el error.
   - **Editar diseño** reutiliza el editor con arrastre, tamaños, logos y pie de página. En «Dato del informe» enlaza cada campo con el dato que debe mostrar; también puedes usar campos personalizados del formato clínico.
   - Crea, duplica, renombra, guarda y elimina varios diseños de informes sin modificar los formatos de historias.
   - En el editor agrega o duplica secciones «Por informe» (contenido editable una vez) o «Por atención» (se repiten para cada historia). Renómbralas, organiza sus campos y guarda el diseño; las secciones adicionales aparecen después de la portada o de cada atención, respectivamente. En portada y secciones por informe, los campos normales sin origen o con origen «Campo editable personalizado» se rellenan y guardan independientemente. Usa «Evento», «Período» o «Presentación» solo para sus datos correspondientes.
@@ -36,8 +37,8 @@ Aplicación web de **historia clínica** con **editor visual del formato** (arra
 - 🔐 **Inicio de sesión y roles** (Supabase Auth):
   - Solo el **administrador crea los usuarios** desde la pestaña Administración (no hay registro público).
   - Rol **admin**: gestiona formatos, configuración de la empresa y usuarios.
-  - Rol **profesional**: crea historias nuevas y visualiza PDF; no puede modificar ni eliminar historias guardadas.
-  - **Roles personalizados**: el administrador crea/edita roles con permisos para crear historias, visualizar PDF, administrar formatos, configurar la empresa, **consultar informes** y **editar diseños de informes**. Editar/eliminar historias y gestionar usuarios/roles permanecen exclusivos del administrador.
+  - Rol **profesional**: crea historias nuevas y visualiza PDF; puede editar una historia guardada solo si el administrador le concede acceso temporal. No puede eliminarlas.
+  - **Roles personalizados**: el administrador crea/edita roles con permisos para crear historias, visualizar PDF, administrar formatos, configurar la empresa, **consultar informes** y **editar diseños de informes**. La edición temporal de historias se concede por usuario e historia; eliminar historias y gestionar usuarios/roles permanecen exclusivos del administrador.
   - Rol **pendiente**: sin acceso (cualquier cuenta creada por fuera de la app queda bloqueada hasta que el admin la apruebe).
   - La seguridad se aplica también en la base de datos (políticas RLS): sin sesión aprobada no hay acceso a historias ni formatos.
 - 🏢 **Configuración de la empresa** (Administración, para usuarios con permiso de configurar empresa): nombre, logo, NIT, representante legal, teléfono, correo y dirección. El nombre, logo y texto personalizado del pie web son públicos; los demás datos solo están disponibles para usuarios autorizados. Si dejas el pie vacío se muestran los derechos de autor predeterminados.
@@ -60,6 +61,7 @@ Aplicación web de **historia clínica** con **editor visual del formato** (arra
 9. Ejecuta [`sql/actualizacion-06.sql`](sql/actualizacion-06.sql) para impedir que se elimine un diseño usado por informes guardados.
 10. Ejecuta [`sql/actualizacion-07.sql`](sql/actualizacion-07.sql) para permitir que cada usuario autorizado actualice únicamente su propio nombre. Sin esta migración, cambiar el nombre mostrará un error; el rol y el correo no son editables desde el perfil.
 11. Ejecuta [`sql/actualizacion-08.sql`](sql/actualizacion-08.sql) para proteger los datos de contacto y habilitar el guardado atómico de la configuración de empresa. No almacenes información privada en el pie web, que es público.
+12. Ejecuta [`sql/actualizacion-09.sql`](sql/actualizacion-09.sql) antes de publicar la versión que habilita la edición temporal de historias. La autorización se comprueba en la base de datos y no requiere modificar historias existentes.
 
 ### Función de administración de usuarios (obligatoria para crear/eliminar cuentas)
 
@@ -111,4 +113,4 @@ Con Node.js, ejecuta `node --test tests/*.test.js` para comprobar historias, inf
 
 ## Seguridad
 
-Con la actualización 03, RLS aplica permisos por rol en cada consulta. Solo administradores editan/eliminan historias y gestionan cuentas/roles. Los demás crean historias y consultan PDF según sus permisos. Un rol con permiso de crear también debe tener permiso de PDF. Los roles de sistema no se eliminan y los personalizados no se pueden eliminar mientras tengan usuarios asignados.
+Con las actualizaciones 03 y 09, RLS aplica permisos por rol y autoriza la edición temporal solo para la historia, usuario y plazo concedidos. Solo administradores eliminan historias y gestionan cuentas/roles. Los demás crean historias y consultan PDF según sus permisos. Un rol con permiso de crear también debe tener permiso de PDF. Los roles de sistema no se eliminan y los personalizados no se pueden eliminar mientras tengan usuarios asignados.
