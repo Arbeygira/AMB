@@ -72,8 +72,8 @@ const Informes = (() => {
       empresa: contexto.empresa,
       ...Empresa.valores(contexto.empresa, contexto.detalles),
       rango: `${fecha(contexto.desde)} - ${fecha(contexto.hasta)}`,
-      resumen: ["motivo", "enfermedad_actual", "diagnostico", "plan"]
-        .filter(k => d[k]).map(k => `${ORIGENES[k]}: ${d[k]}`).join("\n\n") || "Sin resumen registrado.",
+      resumen: ["motivo", "plan"]
+        .filter(k => d[k]).map(k => `${ORIGENES[k]}: ${d[k]}`).join("\n\n") || "Sin motivo de consulta ni plan de manejo registrados.",
       fotos: Object.values(d).filter(Array.isArray).flat()
         .filter(f => typeof f === "string" && /^data:image\/(?:png|jpeg|webp);base64,/.test(f))
     };
@@ -139,6 +139,7 @@ const Informes = (() => {
         Personal.render(root, formato, Empresa.valores(contexto.empresa, contexto.detalles), render);
       } catch (error) { errorPersonal = error.message; }
     }
+    let atencionExtensa = false;
     registros.forEach(historia => {
       const datos = datosInforme(historia);
       const secciones = [{ id: "principal", campos: formato.campos },
@@ -155,6 +156,7 @@ const Informes = (() => {
         });
         root.appendChild(sheet);
         Editor.ajustarTexto(sheet, seccion.campos);
+        if (sheet.offsetHeight > 1056) atencionExtensa = true;
       });
     });
     $("btnPdfInforme").disabled = !root.children.length;
@@ -162,6 +164,8 @@ const Informes = (() => {
       ? `${registros.length} atención(es) entre ${fecha(contexto.desde)} y ${fecha(contexto.hasta)}.`
       : "Atenciones clínicas desactivadas para este informe.";
     if (errorPersonal) $("estadoInformes").textContent += " " + errorPersonal;
+    if (atencionExtensa)
+      $("estadoInformes").textContent += " Las atenciones extensas se reducirán para caber en una hoja; revisa su legibilidad en el PDF.";
     if ((typeof Portada !== "undefined" && Portada.recuperados(formato).length) ||
         (typeof Personal !== "undefined" && Personal.recuperados(formato)))
       $("estadoInformes").textContent += " Hay información fuera del diseño; aparece en secciones de recuperación y se conserva al guardar.";

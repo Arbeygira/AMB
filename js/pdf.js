@@ -118,29 +118,9 @@ const Pdf = (() => {
       const altoContenido = atencion ? Math.max(1056, ...[...hoja.children]
         .filter(el => el.style.display !== "none")
         .map(el => el.offsetTop + el.offsetHeight + 24)) : null;
-      const rect = hoja.getBoundingClientRect();
-      const factor = rect.width / 816 || 1;
-      const imagenes = atencion ? [...hoja.querySelectorAll("img")].filter(img => img.getClientRects().length)
-        .map(img => {
-          const r = img.getBoundingClientRect();
-          return { top: (r.top - rect.top) / factor * 1.5, bottom: (r.bottom - rect.top) / factor * 1.5 };
-        }) : null;
-      if (atencion) {
-        const textos = document.createTreeWalker(hoja, NodeFilter.SHOW_TEXT);
-        while (textos.nextNode()) {
-          if (!textos.currentNode.textContent.trim()) continue;
-          const rango = document.createRange();
-          rango.selectNodeContents(textos.currentNode);
-          for (const r of rango.getClientRects()) {
-            if (r.width && r.height) imagenes.push({
-              top: Math.max(0, (r.top - rect.top) / factor * 1.5 - 2),
-              bottom: (r.bottom - rect.top) / factor * 1.5 + 2
-            });
-          }
-        }
-      }
+      const escalaCaptura = atencion ? Math.min(1.5, 8192 / altoContenido, Math.sqrt(8000000 / (816 * altoContenido))) : 1.5;
       const canvas = await html2canvas(hoja, {
-        scale: 1.5, backgroundColor: "#fff", width: 816, windowWidth: 1200,
+        scale: escalaCaptura, backgroundColor: "#fff", width: 816, windowWidth: 1200,
         ...(atencion ? { height: altoContenido } : {}),
         onclone: doc => {
           const clone = doc.getElementById(hoja.id);
@@ -162,7 +142,8 @@ const Pdf = (() => {
         },
       });
       const pageHeight = Math.round(canvas.width * 792 / 612);
-      if (atencion && canvas.height <= pageHeight * 1.15) {
+      if (atencion) {
+        if (!canvas.width || !canvas.height) throw new Error("No se pudo capturar la atención completa para el PDF.");
         if (!primera) pdf.addPage();
         primera = false;
         const ancho = Math.min(612, 792 * canvas.width / canvas.height);
@@ -172,7 +153,7 @@ const Pdf = (() => {
         continue;
       }
       for (let y = 0; y < canvas.height;) {
-        const fin = finPagina(canvas, y, pageHeight, imagenes);
+        const fin = finPagina(canvas, y, pageHeight);
         const page = document.createElement("canvas");
         page.width = canvas.width;
         page.height = fin - y;

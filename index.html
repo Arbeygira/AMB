@@ -7,7 +7,7 @@
   <link rel="icon" id="favicon" href="favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=19" />
+  <link rel="stylesheet" href="css/styles.css?v=20" />
 </head>
 <body>
   <header class="topbar">
@@ -121,11 +121,17 @@
           <div id="listaPersonal"></div>
         </div>
         <p class="muted">Para cambiar el rango, modifica las fechas y pulsa «Generar / actualizar informe». Se conservan la portada y el personal; se actualizan las atenciones. Guarda el informe para conservar el nuevo rango.</p>
-        <p class="muted">Se filtra la fecha de consulta/atención del formulario (campo fecha_consulta), no la fecha de creación. Las historias sin esa fecha no se incluyen. El resumen reúne los datos registrados, sin inventar contenido clínico.</p>
+        <p class="muted">Se filtra la fecha de consulta/atención del formulario (campo fecha_consulta), no la fecha de creación. Las historias sin esa fecha no se incluyen. El resumen reúne el motivo de consulta y el plan de manejo registrados.</p>
         <p id="estadoInformes" role="status"></p>
       </form>
     </div>
-    <div class="sheet-scroll panel-sep">
+    <div class="informe-zoom panel-sep" aria-label="Controles de vista del informe">
+      <button class="btn" type="button" id="reducirVistaInforme" aria-label="Reducir vista del informe">−</button>
+      <button class="btn" type="button" id="ampliarVistaInforme" aria-label="Ampliar vista del informe">＋</button>
+      <button class="btn" type="button" id="ajustarVistaInforme">Ajustar al ancho</button>
+      <span>Desliza horizontalmente para ver el documento ampliado.</span>
+    </div>
+    <div class="sheet-scroll informe-vista panel-sep">
       <div id="resultadoInformes"></div>
     </div>
   </main>
@@ -415,10 +421,10 @@
   <script src="js/layout-default.js?v=13"></script>
   <script src="js/editor.js?v=18"></script>
   <script src="js/empresa.js?v=13"></script>
-  <script src="js/pdf.js?v=17"></script>
+  <script src="js/pdf.js?v=18"></script>
   <script src="js/portada.js?v=18"></script>
   <script src="js/personal.js?v=18"></script>
-  <script src="js/informes.js?v=18"></script>
-  <script src="js/app.js?v=20"></script>
+  <script src="js/informes.js?v=19"></script>
+  <script src="js/app.js?v=21"></script>
 </body>
 </html>

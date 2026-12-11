@@ -37,6 +37,9 @@ function visor(movil, conPdfjs = true) {
   const eventosVentana = {};
   const renderizadas = [];
   const revocadas = [];
+  const capturas = [];
+  const imagenesPdf = [];
+  let paginasPdf = 1;
   let destruido = false;
   class Elemento {
     constructor() {
@@ -63,10 +66,14 @@ function visor(movil, conPdfjs = true) {
     GlobalWorkerOptions: {},
     getDocument: () => ({ promise: Promise.resolve(doc), destroy: async () => { destruido = true; } })
   } : undefined;
-  const html2canvas = async () => ({ width: 816, height: 1056, toDataURL: () => "data:image/png;base64,AA==" });
+  const html2canvas = async (_hoja, opciones) => {
+    capturas.push(opciones);
+    return { width: Math.floor(816 * opciones.scale), height: Math.floor((opciones.height || 1056) * opciones.scale),
+      toDataURL: () => "data:image/png;base64,AA==" };
+  };
   class JsPdf {
-    addImage() {}
-    addPage() {}
+    addImage(...argumentos) { imagenesPdf.push(argumentos); }
+    addPage() { paginasPdf++; }
     output() { return new Blob(["pdf"]); }
   }
   const context = vm.createContext({
@@ -77,9 +84,31 @@ function visor(movil, conPdfjs = true) {
     URL: { createObjectURL: () => "blob:pdf-prueba", revokeObjectURL: valor => revocadas.push(valor) }
   });
   vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "js", "pdf.js"), "utf8"), context);
-  return { pdf: vm.runInContext("Pdf", context), get, renderizadas, revocadas,
+  return { pdf: vm.runInContext("Pdf", context), get, renderizadas, revocadas, capturas, imagenesPdf,
+    paginasPdf: () => paginasPdf,
     destruido: () => destruido };
 }
+
+test("cada sección de atención extensa ocupa una página proporcional sin cortes", async () => {
+  const { pdf, capturas, imagenesPdf, paginasPdf } = visor(false);
+  const hoja = (id, alto) => ({ id, children: [{ style: {}, offsetTop: alto - 24, offsetHeight: 0 }] });
+  await pdf.mostrar({ id: "resultadoInformes", children: [
+    hoja("informe_atencion_1_principal", 2300), hoja("informe_atencion_2_principal", 30000)
+  ] });
+  assert.equal(paginasPdf(), 2);
+  assert.equal(imagenesPdf.length, 2);
+  for (let i = 0; i < capturas.length; i++) {
+    const captura = capturas[i], imagen = imagenesPdf[i];
+    assert.ok(captura.height > 1056);
+    assert.ok(captura.height * captura.scale <= 8192);
+    assert.ok(816 * captura.height * captura.scale ** 2 <= 8000000);
+    assert.ok(imagen[2] >= 0 && imagen[3] >= 0);
+    assert.ok(imagen[2] + imagen[4] <= 612.001);
+    assert.ok(imagen[3] + imagen[5] <= 792.001);
+    assert.ok(Math.abs(imagen[4] / imagen[5] -
+      Math.floor(816 * captura.scale) / Math.floor(captura.height * captura.scale)) < 0.000001);
+  }
+});
 
 test("en móvil muestra páginas, permite zoom y libera el PDF al cerrar", async () => {
   const { pdf, get, renderizadas, revocadas, destruido } = visor(true);

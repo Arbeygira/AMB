@@ -17,6 +17,7 @@ function entorno(historias) {
     replaceChildren() { this.children = []; }
     querySelectorAll() { return []; }
     querySelector() { return null; }
+    get offsetHeight() { return parseFloat(this.style.height) || 0; }
   }
   const elementos = Object.fromEntries([
     "selInforme", "resultadoInformes", "estadoInformes", "btnPdfInforme", "informeDesde", "informeHasta", "incluirAtenciones"
@@ -55,7 +56,8 @@ function entorno(historias) {
 const historia = (id, fecha) => ({
   id, paciente_nombre: "Paciente de prueba", paciente_documento: "TEST",
   creado_en: "2020-01-01",
-  datos: { fecha_consulta: fecha, motivo: "Evaluación APH", diagnostico: "Diagnóstico registrado",
+  datos: { fecha_consulta: fecha, motivo: "Evaluación APH", enfermedad_actual: "Antecedente registrado",
+    diagnostico: "Diagnóstico registrado", plan: "Plan registrado",
     fotos_aph: ["data:image/png;base64,prueba"] }
 });
 
@@ -72,9 +74,38 @@ test("incluye límites de atención y todas las páginas con resumen y fotos", a
   const valores = hojas[0].children.map(c => c.children[1]?.textContent);
   assert.ok(valores.includes("01/04/2026"));
   assert.ok(valores.some(v => v?.includes("Motivo de consulta: Evaluación APH")));
-  assert.ok(valores.some(v => v?.includes("Diagnóstico: Diagnóstico registrado")));
+  assert.ok(valores.some(v => v?.includes("Plan de manejo: Plan registrado")));
+  assert.ok(!valores.some(v => v?.includes("Antecedente registrado") || v?.includes("Diagnóstico registrado")));
   assert.equal(hojas[0].children.at(-1).children[1].children[0].src, "data:image/png;base64,prueba");
   assert.ok(hojas.at(-1).children.some(c => c.children[1]?.textContent === "30/04/2026"));
+});
+
+test("informa si faltan motivo y plan sin eliminar otros datos clínicos de sus campos", async () => {
+  const registro = historia(1, "2026-04-15");
+  delete registro.datos.motivo;
+  delete registro.datos.plan;
+  const { informes, elementos } = entorno([registro]);
+  await informes.cargarFormatos();
+  informes.setFormatos([{ id: "diseno", nombre: "Diseño", campos: [
+    { id: "resumen", type: "textarea", origen: "resumen", label: "Resumen", x: 0, y: 0, w: 200, h: 80 },
+    { id: "diagnostico", type: "textarea", origen: "diagnostico", label: "Diagnóstico", x: 0, y: 100, w: 200, h: 80 }
+  ] }]);
+  elementos.selInforme.value = "diseno";
+  await informes.buscar("Empresa");
+  const campos = elementos.resultadoInformes.children[0].children;
+  assert.match(campos[0].children[1].textContent, /Sin motivo de consulta ni plan/);
+  assert.equal(campos[1].children[1].textContent, "Diagnóstico registrado");
+});
+
+test("avisa cuando una atención deberá reducirse para caber en una hoja", async () => {
+  const { informes, elementos } = entorno([historia(1, "2026-04-15")]);
+  await informes.cargarFormatos();
+  informes.setFormatos([{ id: "extenso", nombre: "Extenso", campos: [
+    { id: "plan", type: "textarea", origen: "plan", label: "Plan", x: 0, y: 0, w: 200, h: 1200 }
+  ] }]);
+  elementos.selInforme.value = "extenso";
+  await informes.buscar("Empresa");
+  assert.match(elementos.estadoInformes.textContent, /revisa su legibilidad/);
 });
 
 test("rechaza rangos inválidos y limpia resultados al consultar un rango vacío", async () => {

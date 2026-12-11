@@ -90,12 +90,13 @@ const App = (() => {
   }
 
   // ---------- Responsive: escala la hoja en pantallas angostas ----------
+  let zoomInforme = 1;
   function ajustarEscala() {
     ["#hojaFormulario", "#hojaEditor", "#resultadoInformes"].forEach(sel => {
       const sheet = $(sel);
       const cont = sheet.parentElement;
       if (!cont.clientWidth) return; // vista oculta
-      const esc = Math.min(1, cont.clientWidth / 816);
+      const esc = Math.min(1, cont.clientWidth / 816 * (sel === "#resultadoInformes" ? zoomInforme : 1));
       if (esc < 1) {
         sheet.style.transform = `scale(${esc})`;
         sheet.style.transformOrigin = "top left";
@@ -107,6 +108,11 @@ const App = (() => {
         sheet.style.marginBottom = "";
       }
     });
+  }
+
+  function ajustarZoomInforme(zoom) {
+    zoomInforme = Math.max(1, Math.min(3, zoom));
+    ajustarEscala();
   }
 
   // ---------- Autenticación (Supabase Auth) ----------
@@ -1631,6 +1637,9 @@ const App = (() => {
     $("#cerrarPdf").addEventListener("click", () => $("#visorPdf").close());
     $("#visorPdf").addEventListener("close", Pdf.cerrar);
     $("#formInforme").addEventListener("submit", buscarInforme);
+    $("#reducirVistaInforme").addEventListener("click", () => ajustarZoomInforme(zoomInforme - 0.25));
+    $("#ampliarVistaInforme").addEventListener("click", () => ajustarZoomInforme(zoomInforme + 0.25));
+    $("#ajustarVistaInforme").addEventListener("click", () => ajustarZoomInforme(1));
     $("#incluirAtenciones").addEventListener("change", cambiarAtenciones);
     $("#btnDisenarInforme").addEventListener("click", disenarInforme);
     $("#btnAbrirInforme").addEventListener("click", abrirInformeGuardado);
